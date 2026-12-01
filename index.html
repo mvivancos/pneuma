@@ -580,7 +580,8 @@ const Data = {
     }
     S.login = false; S.uid = session.user.id; S.email = email; S.nombre = u.nombre;
     S.canEdit = S.isOwner = u.rol === 'admin'; S.canWrite = true;
-    if (!S.isOwner) { S.area = 'auto'; S.route = {name:'inicio'}; }
+    /* Primera vista al abrir: Planner para quienes tienen acceso completo; Automotriz para el resto */
+    if (S.isOwner) { S.area = 'admin'; S.route = {name:'planner'}; } else { S.area = 'auto'; S.route = {name:'inicio'}; }
     assets = { upload: async (blob, o={}) => ({ id: await Data.upload(blob, o) }), delete: id => Data.dropPhoto(id) };
     downloads = { async save({filename, data}){
       const url = URL.createObjectURL(data), a = document.createElement('a');
