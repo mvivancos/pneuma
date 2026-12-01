@@ -116,6 +116,9 @@ h1{font-size:clamp(32px,4.6vw,48px);font-weight:700}
 .ovl{position:fixed;inset:0;background:rgba(5,8,20,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto;z-index:20}
 .ovl.on{display:flex}
 .dlg{background:var(--card);border-radius:16px;width:min(640px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.dlg.sm{width:min(480px,100%);margin-top:8vh}
+.mvi{grid-column:1/-1;margin:0;display:grid;gap:2px;font-size:15px}
+.mvi span{font-size:14px;color:var(--mut)}
 .dh{padding:16px 18px;background:var(--cob);color:#fff;display:flex;justify-content:space-between;align-items:center}
 .dh h2{font-size:22px}
 .dh button{background:none;border:0;color:#fff;font-size:26px;width:44px;height:44px}
@@ -207,6 +210,15 @@ textarea.js{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;mar
   </form>
 </div>
 <datalist id="dl_cli"></datalist><datalist id="dl_tec"></datalist>
+<div class="ovl" id="mvl" role="dialog" aria-modal="true" aria-labelledby="mvt">
+  <form class="dlg sm" id="mvf" novalidate>
+    <div class="dh"><h2 id="mvt">Reprogramar actividad</h2><button type="button" id="mvx" aria-label="Cerrar">×</button></div>
+    <div class="db"><p class="mvi" id="mvi"></p>
+      <label class="fl">Nueva fecha<input type="date" id="m_fecha" required></label>
+      <label class="fl">Hora<input type="time" id="m_hora" step="900" required></label></div>
+    <div class="df"><div><button type="button" class="bt" id="mved">Editar ficha completa</button></div><div><button type="button" class="bt" id="mvc">Cancelar</button><button type="submit" class="bt pri">Confirmar</button></div></div>
+  </form>
+</div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tund">Deshacer</button></div>
 
 <script>
@@ -394,8 +406,23 @@ $('#vmain').addEventListener('dragstart',e=>{const ch=e.target.closest('.chip');
 $('#vmain').addEventListener('dragover',e=>{const c=e.target.closest('.cell[data-d]');if(c&&dragId){e.preventDefault();document.querySelectorAll('.cell.ov').forEach(x=>x!==c&&x.classList.remove('ov'));c.classList.add('ov')}});
 $('#vmain').addEventListener('dragleave',e=>{const c=e.target.closest('.cell');if(c&&!c.contains(e.relatedTarget))c.classList.remove('ov')});
 $('#vmain').addEventListener('drop',e=>{const c=e.target.closest('.cell[data-d]');if(!c||!dragId)return;e.preventDefault();
-  const it=items.find(i=>i.id===dragId);dragId=null;if(!it||it.fecha===c.dataset.d){render();return}
-  const s=snap();it.fecha=c.dataset.d;S.sel=it.fecha;save();render();toast(`Reprogramada al ${fdia(it.fecha)}`,restore(s))});
+  const it=items.find(i=>i.id===dragId);dragId=null;render();if(it)openMove(it,c.dataset.d)});
+/* ventana para confirmar o ajustar día y hora al mover una ficha */
+let mv=null;
+function openMove(it,fecha){
+  mv=it;$('#mvi').innerHTML=`<b>${esc(it.tipo)} · ${esc(it.cliente)}</b><span>Programada: ${esc(fdia(it.fecha))}, ${esc(it.hora)}</span>`;
+  $('#m_fecha').value=fecha;$('#m_hora').value=it.hora;$('#mvl').classList.add('on');setTimeout(()=>$('#m_hora').focus(),30);
+}
+const closeMv=()=>{$('#mvl').classList.remove('on');mv=null};
+$('#mvf').onsubmit=e=>{e.preventDefault();if(!mv)return;const f=$('#m_fecha').value,h=$('#m_hora').value;
+  if(!f){$('#m_fecha').reportValidity();return}if(!h){$('#m_hora').reportValidity();return}
+  if(f===mv.fecha&&h===mv.hora){closeMv();return}
+  const s=snap(),c=mv.cliente;mv.fecha=f;mv.hora=h;S.sel=f;const d=pd(f);S.y=d.getFullYear();S.m=d.getMonth();
+  closeMv();save();render();toast(`${c}: ${fdia(f)}, ${h}`,restore(s))};
+$('#mvx').onclick=$('#mvc').onclick=closeMv;
+$('#mvl').onclick=e=>{if(e.target.id==='mvl')closeMv()};
+$('#mved').onclick=()=>{const it=mv,f=$('#m_fecha').value,h=$('#m_hora').value;closeMv();openEd(it.id);if(f)$('#e_fecha').value=f;if(h)$('#e_hora').value=h};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#mvl').classList.contains('on'))closeMv()});
 $('#vmain').addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.cell.ov').forEach(x=>x.classList.remove('ov'))});
 
 const go=d=>{let m=S.m+d,y=S.y;if(m<0){m=11;y--}if(m>11){m=0;y++}S.y=y;S.m=m;S.sel=S.sel.startsWith(`${y}-${pad(m+1)}`)?S.sel:key(y,m,1);render()};

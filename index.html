@@ -19,7 +19,7 @@
   --bg:#E4EBF3; --surface:#FFFFFF; --surface-2:#F5F8FC; --ink:#0E1B2E; --muted:#56657C; --line:#D5DDE8;
   --navy:#0B2A5B; --primary:#1257B8; --primary-ink:#FFFFFF; --cyan:#1A9FDB; --red:#C8191F;
   --ok:#1E7F4F; --ok-bg:#E3F4EA; --warn:#9A5B00; --warn-bg:#FFF1D6; --info:#1257B8; --info-bg:#E2ECFA; --grey-bg:#E9EDF2; --red-bg:#FDE7E8;
-  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s-gasto:#A3ACBA; --st-serious:#ec835a; --st-critical:#d03b3b; --cal:42,120,214;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#8b5cf6; --s5:#c08a00; --s-otro:#5f6b7d; --s-gasto:#A3ACBA; --st-serious:#ec835a; --st-critical:#d03b3b; --cal:42,120,214;
   --plate-bg:#FFFFFF; --plate-ink:#111;
   --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -284,6 +284,20 @@ textarea.in{min-height:92px;resize:vertical}
 .sumtbl i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .sumtbl .t{border-top:1px solid var(--line);padding-top:6px;font-weight:700}
 .lnk{border:0;background:none;padding:0;color:var(--primary);font-weight:600;cursor:pointer;font-size:inherit}
+.ingwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.ingside h3{margin:0 0 10px}
+.ingside .f{margin-bottom:10px}
+.ingside .seg{display:flex;margin-bottom:10px}.ingside .seg button{flex:1}
+.ingside .sumtbl{margin-top:4px}
+.ingside .dlist{display:grid;gap:0;margin-top:12px;border-top:1px solid var(--line)}
+.ingside .dlist div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.ingside .dlist small{grid-column:1/-1;color:var(--muted)}
+#view.wide{max-width:1440px}
+@media(max-width:1180px){.ingwrap{grid-template-columns:minmax(0,1fr)}}
+.eqhead,.eqrow{display:grid;grid-template-columns:minmax(0,1fr) 76px 130px 110px 40px;gap:8px;align-items:center}
+.eqhead{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.eqrow{margin-bottom:8px}.eqrow .sub{text-align:right;font-size:13.5px}
+@media(max-width:640px){.eqhead,.eqrow{grid-template-columns:minmax(0,1fr) 64px 104px 40px}.eqhead .sub,.eqrow .sub{display:none}}
 .ttag.fin-auto{color:var(--s1);border-color:color-mix(in srgb,var(--s1) 40%,var(--line))}
 .ttag.fin-externo{color:var(--s2);border-color:color-mix(in srgb,var(--s2) 40%,var(--line))}
 .ttag.fin-factura{color:var(--ok);border-color:color-mix(in srgb,var(--s3) 45%,var(--line))}
@@ -749,6 +763,7 @@ function render(){
   const v = $('#view');
   if (!S.ready) { v.innerHTML = `<p class="muted" style="padding-top:24px">Conectando con la base de datos…</p>`; return; }
   const r = S.route;
+  v.classList.toggle('wide', r.name==='fin-ing');
   const tabs = S.area==='inf' ? [...INF_SUBS]
     : S.area==='pmp' ? [['agenda','Agenda'+(nAg?` <span class="dot">${nAg}</span>`:'')],['pmp','Programa'],['pmp-contratos','Contratos'],['pmp-inst','Instalaciones']]
     : S.area==='admin'
@@ -1795,15 +1810,14 @@ function agNewModal(){
   modal(`<div class="dlg"><header><h2>Registrar equipo instalado</h2><p class="muted small" style="margin:0">Para instalaciones hechas antes de usar la app. Se agenda la mantención un año después de la última mantención o de la instalación.</p></header>
     <div class="body"><div class="grid">
       <div class="f c6"><label for="an-nombre">Cliente o empresa <span class="req">*</span></label><input class="in" id="an-nombre" list="cliadm2" autocomplete="off"><datalist id="cliadm2">${[...S.clientesadm.values()].map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist></div>
-      <div class="f c6"><label for="an-sucursal">Sucursal, local u obra</label><input class="in" id="an-sucursal"></div>
+      <div class="f c6"><label for="an-sucursal">Sucursal, local u obra</label><input class="in" id="an-sucursal" placeholder="Dónde quedó instalado el equipo"></div>
       <div class="f c4"><label for="an-contacto">Contacto</label><input class="in" id="an-contacto"></div>
       <div class="f c4"><label for="an-telefono">Teléfono</label><input class="in" id="an-telefono" type="tel"></div>
       <div class="f c4"><label for="an-correo">Correo</label><input class="in" id="an-correo" type="email"></div>
       <div class="f c8"><label for="an-equipo">Equipo <span class="req">*</span></label><input class="in" id="an-equipo" list="eqlist"><datalist id="eqlist">${eqs.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="f c4"><label for="an-cant">Cantidad</label><input class="in" id="an-cant" type="number" min="1" value="1"></div>
-      <div class="f c4"><label for="an-ubi">Ubicación</label><input class="in" id="an-ubi"></div>
-      <div class="f c4"><label for="an-fecha">Fecha de instalación <span class="req">*</span></label><input class="in" id="an-fecha" type="date"></div>
-      <div class="f c4"><label for="an-ult">Última mantención</label><input class="in" id="an-ult" type="date"></div>
+      <div class="f c6"><label for="an-fecha">Fecha de instalación <span class="req">*</span></label><input class="in" id="an-fecha" type="date"></div>
+      <div class="f c6"><label for="an-ult">Última mantención</label><input class="in" id="an-ult" type="date"></div>
     </div><p class="err" id="anerr"></p></div>
     <footer><button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="ag-save">Guardar</button></footer></div>`);
   $('#an-nombre').addEventListener('change', e => { const m=[...S.clientesadm.values()].find(c=>c.nombre.toLowerCase()===e.target.value.trim().toLowerCase()); if (m) ['sucursal','contacto','telefono','correo'].forEach(k=>{ const i=$('#an-'+k); if (i && !i.value) i.value=m[k]||''; }); });
@@ -1814,7 +1828,7 @@ async function agSave(){
   const base = g('ult') || g('fecha'); let prox = addMonths(base,12);
   while (daysTo(prox) < -(+S.cfg.avisoDias||30)*3) prox = addMonths(prox,12);
   try { busy(true);
-    await Data.set('instalaciones', uid('i'), {cotizacionId:'', cotNumero:null, cliente:{nombre:g('nombre'),sucursal:g('sucursal'),contacto:g('contacto'),telefono:g('telefono'),correo:g('correo')}, equipo:g('equipo'), cantidad:+g('cant')||1, ubicacion:g('ubi'), fechaInstalacion:g('fecha'), ultimaMantencion:g('ult'), proxima:prox, estado:'pendiente', historial:g('ult')?[{fecha:g('ult'),nota:'Mantención registrada al ingresar el equipo'}]:[], creado:today()});
+    await Data.set('instalaciones', uid('i'), {cotizacionId:'', cotNumero:null, cliente:{nombre:g('nombre'),sucursal:g('sucursal'),contacto:g('contacto'),telefono:g('telefono'),correo:g('correo')}, equipo:g('equipo'), cantidad:+g('cant')||1, ubicacion:'', fechaInstalacion:g('fecha'), ultimaMantencion:g('ult'), proxima:prox, estado:'pendiente', historial:g('ult')?[{fecha:g('ult'),nota:'Mantención registrada al ingresar el equipo'}]:[], creado:today()});
     modal(''); toast('Equipo registrado. Próxima mantención: '+fdate(prox));
   } catch(e){ err.textContent=writeErr(e); } finally { busy(false); }
 }
@@ -2069,6 +2083,11 @@ function pmpEstado(p){
 const PMP_EST = {atrasada:['Atrasada','st-rechazada'], proxima:['Próximos 30 días','st-pendiente'], coordinar:['Por coordinar','st-pendiente'], agendado:['Agendada','st-agendado'], aldia:['Al día','st-entregado'], sinfecha:['Sin fecha','st-diagnostico'], finalizado:['Finalizado','st-entregado']};
 const pmpPill = p => { const [l,c] = PMP_EST[pmpEstado(p)]; return `<span class="pill ${c}">${l}</span>`; };
 const visitas = p => (+p.visitasPrevias||0) + (p.historial||[]).length;
+/* Equipos del programa: lista [{equipo, cantidad, valor}]. Los programas antiguos tienen un solo equipo en equipo/cantidad/valor. */
+const pmpEqs = p => Array.isArray(p.equipos) && p.equipos.length ? p.equipos : ((p.equipo||p.cantidad||p.valor) ? [{equipo:p.equipo||'', cantidad:p.cantidad, valor:p.valor}] : []);
+const pmpCant = p => pmpEqs(p).reduce((s,e)=>s+(+e.cantidad||0),0);
+const pmpMonto = p => pmpEqs(p).reduce((s,e)=>s+(+e.cantidad||0)*(+e.valor||0),0);
+const pmpEqTxt = p => pmpEqs(p).map(e=>`${e.equipo||'Equipo'}${e.cantidad?' × '+e.cantidad:''}`).join(', ');
 
 /* ---------- Planner: prototipo en desarrollo (planner.html, datos solo en este navegador) ---------- */
 Views.planner = () => `<div class="planner-box"><iframe src="./planner.html" title="Planner de servicios" class="planner-frame"></iframe></div>`;
@@ -2078,7 +2097,7 @@ function agendaItems(){
   const out = [];
   pmpList().filter(p=>p.activo!==false && p.proxima).forEach(p=>out.push({kind:p.contrato?'contrato':'pmp', col:'pmp', id:p.id, fecha:fechaEf(p), proxima:p.proxima, agendada:p.fechaAgendada||'', estado:p.estado||'pendiente',
     titulo:p.contrato?.nombre || p.empresa, lugar:p.contrato ? [p.empresa,p.local].filter(Boolean).join(' · ') : p.local,
-    detalle:[p.equipo||p.tipo, p.cantidad?'× '+p.cantidad:'', perLabel(p.periodicidad)].filter(Boolean).join(' '), limite:p.limite||'', coordinar:!!p.coordinar,
+    detalle:[pmpEqTxt(p)||p.tipo, perLabel(p.periodicidad)].filter(Boolean).join(' · '), limite:p.limite||'', coordinar:!!p.coordinar,
     contacto:p.contacto, telefono:p.telefono, src:p}));
   [...S.instalaciones.values()].filter(i=>!i.pmpId && i.proxima).forEach(i=>out.push({kind:'inst', col:'instalaciones', id:i.id, fecha:i.fechaAgendada||i.proxima, proxima:i.proxima, agendada:i.fechaAgendada||'', estado:i.estado||'pendiente',
     titulo:i.cliente?.nombre||'', lugar:[i.cliente?.sucursal, i.ubicacion].filter(Boolean).join(' · '), detalle:`${i.equipo} × ${i.cantidad} · mantención anual (garantía)`, limite:'', coordinar:false,
@@ -2149,9 +2168,9 @@ async function pmpDone(p, fecha, nota, valor){
 function doneModal(col, id){
   if (col==='instalaciones') return ACT['ag-done']({dataset:{id}});
   const p = S.pmp.get(id);
-  modal(`<div class="dlg" style="width:min(480px,100%)"><header><h2>Mantención realizada</h2><p class="muted small" style="margin:0">${esc(p.contrato?.nombre||p.empresa)}${p.local?' · '+esc(p.local):''} · ${esc(p.equipo||p.tipo)} × ${esc(p.cantidad||'')}</p></header>
+  modal(`<div class="dlg" style="width:min(480px,100%)"><header><h2>Mantención realizada</h2><p class="muted small" style="margin:0">${esc(p.contrato?.nombre||p.empresa)}${p.local?' · '+esc(p.local):''} · ${esc(pmpEqTxt(p)||p.tipo)}</p></header>
     <div class="body"><div class="grid"><div class="f c6"><label for="pd-f">Fecha</label><input class="in" id="pd-f" type="date" value="${esc(p.fechaAgendada && p.fechaAgendada<=today() ? p.fechaAgendada : today())}"></div>
-      <div class="f c6"><label for="pd-v">Valor cobrado (neto)</label><input class="in" id="pd-v" type="number" min="0" placeholder="${p.valor&&p.cantidad?(+p.valor)*(+p.cantidad):''}"></div>
+      <div class="f c6"><label for="pd-v">Valor cobrado (neto)</label><input class="in" id="pd-v" type="number" min="0" placeholder="${pmpMonto(p)||''}"></div>
       <div class="f"><label for="pd-n">Nota</label><input class="in" id="pd-n" placeholder="Opcional: observaciones, N° de informe u OC"></div></div>
       <p class="hint">${+p.periodicidad?`La próxima queda ${perLabel(p.periodicidad).toLowerCase()}, ${+p.periodicidad} mes${+p.periodicidad>1?'es':''} después de esta fecha${p.contrato?.fin?', mientras el contrato esté vigente':''}.`:'Este programa no tiene periodicidad: no se agenda una próxima.'}</p><p class="err" id="pderr"></p></div>
     <footer><button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="p-done-ok" data-id="${esc(id)}">Guardar</button></footer></div>`);
@@ -2163,9 +2182,9 @@ Views.pmp = () => {
   const q = (S.qpmp||'').trim().toLowerCase(), fl = S.fpmpLocal||'', fe = S.fpmp||'todos';
   const locales = [...new Set(all.map(p=>p.local).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
   const cnt = k => all.filter(p=>pmpEstado(p)===k).length;
-  const list = all.filter(p => (!q || [p.empresa,p.local,p.equipo,p.tipo,p.contacto].join(' ').toLowerCase().includes(q)) && (!fl || p.local===fl) && (fe==='todos' || pmpEstado(p)===fe));
+  const list = all.filter(p => (!q || [p.empresa,p.local,pmpEqTxt(p),p.tipo,p.contacto].join(' ').toLowerCase().includes(q)) && (!fl || p.local===fl) && (fe==='todos' || pmpEstado(p)===fe));
   const emp = [...new Set(list.map(p=>p.empresa))].sort((a,b)=>a.localeCompare(b,'es'));
-  const equipos = all.filter(p=>p.activo!==false).reduce((s,p)=>s+(+p.cantidad||0),0);
+  const equipos = all.filter(p=>p.activo!==false).reduce((s,p)=>s+pmpCant(p),0);
   return `<div class="head"><div><h1>Programa de Mantenimiento</h1><p>${new Set(all.map(p=>p.empresa)).size} clientes · ${all.length} programas · ${equipos} equipos con cantidad registrada</p></div><div class="row"><button class="btn" data-act="area" data-k="admin" data-to="agenda">Ver Agenda</button><button class="btn pri" data-act="pmp-new">+ Nuevo programa</button></div></div>
   <div class="stats" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">${[['atrasada','Atrasadas'],['proxima','Próximos 30 días'],['agendado','Agendadas'],['aldia','Al día']].map(([k,l])=>`<button class="stat" data-act="fpmp" data-k="${fe===k?'todos':k}" ${fe===k?'style="border-color:var(--primary)"':''}><b>${cnt(k)}</b><span>${l}</span></button>`).join('')}</div>
   <div class="row" style="margin-bottom:12px"><input class="in grow" id="qpmp" placeholder="Buscar cliente, local o equipo" value="${esc(S.qpmp||'')}" autocomplete="off" style="flex:1 1 220px">
@@ -2174,7 +2193,7 @@ Views.pmp = () => {
   ${emp.length ? emp.map(e=>{ const ps = list.filter(p=>p.empresa===e).sort((a,b)=>String(a.local).localeCompare(String(b.local),'es'));
     return `<div class="panel" style="margin-bottom:10px;padding:12px 14px"><div class="row" style="margin-bottom:6px"><h3 class="grow" style="margin:0;color:var(--ink)">${esc(e)}</h3><span class="small muted">${ps.length} programa${ps.length>1?'s':''}</span></div>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Local</th><th>Equipo</th><th class="r">Cant.</th><th class="r">Valor un.</th><th>Frecuencia</th><th>Última</th><th>Próxima</th><th>Estado</th><th></th></tr></thead><tbody>
-    ${ps.map(p=>`<tr><td><b>${esc(p.local||'—')}</b>${p.tipo&&p.tipo!=='Aire acondicionado'?`<div class="small muted">${esc(p.tipo)}</div>`:''}</td><td>${esc(p.equipo||'—')}</td><td class="r num">${esc(p.cantidad||'—')}</td><td class="r money">${p.valor?clp(p.valor):'—'}</td><td class="small">${perLabel(p.periodicidad)}</td><td class="small">${fdate(p.ultima)}</td><td class="small"><b>${fdate(p.fechaAgendada||p.proxima)}</b>${p.fechaAgendada?'<div class="muted">agendada</div>':''}</td><td>${pmpPill(p)}</td>
+    ${ps.map(p=>`<tr><td><b>${esc(p.local||'—')}</b>${p.tipo&&p.tipo!=='Aire acondicionado'?`<div class="small muted">${esc(p.tipo)}</div>`:''}</td>${(()=>{ const es = pmpEqs(p); if (!es.length) return '<td>—</td><td class="r num">—</td><td class="r money">—</td>'; return `<td>${es.map(e=>`<div>${esc(e.equipo||'—')}</div>`).join('')}</td><td class="r num">${es.map(e=>`<div>${esc(e.cantidad||'—')}</div>`).join('')}</td><td class="r money">${es.map(e=>`<div>${+e.valor?clp(e.valor):'—'}</div>`).join('')}</td>`; })()}<td class="small">${perLabel(p.periodicidad)}</td><td class="small">${fdate(p.ultima)}</td><td class="small"><b>${fdate(p.fechaAgendada||p.proxima)}</b>${p.fechaAgendada?'<div class="muted">agendada</div>':''}</td><td>${pmpPill(p)}</td>
       <td class="r" style="white-space:nowrap">${p.activo!==false&&p.proxima?`<button class="btn sm" data-act="x-done" data-col="pmp" data-id="${esc(p.id)}">Realizada</button> `:''}<button class="btn ghost sm" data-act="pmp-edit" data-id="${esc(p.id)}">Editar</button></td></tr>`).join('')}
     </tbody></table></div></div>`; }).join('') : `<div class="empty">${all.length?'Ningún programa coincide con el filtro.':'Aún no hay programas de mantenimiento.'}<button class="btn pri" data-act="pmp-new">Crear programa</button></div>`}`;
 };
@@ -2233,9 +2252,8 @@ function pmpModal(id, contrato){
     <div class="f c6"><label for="pm-emp">${c?'Institución o mandante':'Cliente (empresa)'} <span class="req">*</span></label><input class="in" id="pm-emp" list="pm-emps" value="${esc(p.empresa)}" autocomplete="off"><datalist id="pm-emps">${empresas.map(e=>`<option value="${esc(e)}">`).join('')}</datalist></div>
     <div class="f c6"><label for="pm-loc">Local o sede</label><input class="in" id="pm-loc" list="pm-locs" value="${esc(p.local)}" autocomplete="off"><datalist id="pm-locs">${locales.map(e=>`<option value="${esc(e)}">`).join('')}</datalist></div>
     <div class="f c4"><label for="pm-tipo">Tipo de mantención</label><select class="in" id="pm-tipo">${PMP_TIPOS.map(t=>`<option ${p.tipo===t?'selected':''}>${t}</option>`).join('')}</select></div>
-    <div class="f c4"><label for="pm-eq">Equipo</label><input class="in" id="pm-eq" list="pm-eqs" value="${esc(p.equipo)}"><datalist id="pm-eqs">${PMP_EQUIPOS.map(e=>`<option value="${e}">`).join('')}</datalist></div>
-    <div class="f c2"><label for="pm-cant">Cant.</label><input class="in" id="pm-cant" type="number" min="0" value="${esc(p.cantidad)}"></div>
-    <div class="f c2"><label for="pm-val">Valor un.</label><input class="in" id="pm-val" type="number" min="0" value="${esc(p.valor)}"></div>
+    <div class="f"><label>Equipos <span class="muted">(tipo, cantidad y valor unitario neto por mantención)</span></label><div class="eqhead" aria-hidden="true"><span>Equipo</span><span>Cant.</span><span>Valor un.</span><span class="sub">Subtotal</span><span></span></div><div id="pm-eqbox"></div><datalist id="pm-eqs">${PMP_EQUIPOS.map(e=>`<option value="${e}">`).join('')}</datalist>
+      <div class="row" style="justify-content:space-between"><button type="button" class="btn ghost sm" data-act="pm-eq-add">+ Agregar equipo</button><span class="small" id="pm-eqtot"></span></div></div>
     <div class="f c4"><label for="pm-per">Frecuencia</label><select class="in" id="pm-per"><option value="0">Sin periodicidad</option>${PERIODOS.map(([n,l])=>`<option value="${n}" ${+p.periodicidad===n?'selected':''}>${l}</option>`).join('')}</select></div>
     <div class="f c4"><label for="pm-ult">Última mantención</label><input class="in" id="pm-ult" type="date" value="${esc(p.ultima)}"></div>
     <div class="f c4"><label for="pm-prox">Próxima mantención</label><input class="in" id="pm-prox" type="date" value="${esc(p.proxima)}"></div>
@@ -2251,16 +2269,33 @@ function pmpModal(id, contrato){
     ${hist.length||p.visitasPrevias?`<h3 style="margin:16px 0 6px">Historial</h3><div class="small">${hist.map(h=>`<div style="padding:4px 0;border-bottom:1px solid var(--line)"><b>${fdate(h.fecha)}</b>${h.valor?' · '+clp(h.valor):''}${h.nota?' · '+esc(h.nota):''}</div>`).join('')}${p.visitasPrevias?`<div class="muted" style="padding-top:4px">${p.visitasPrevias} visita${p.visitasPrevias>1?'s':''} anteriores a la app.</div>`:''}</div>`:''}
     <p class="err" id="pmerr"></p></div>
     <footer>${id&&S.canEdit?`<button class="btn red" style="margin-right:auto" data-act="pmp-del" data-id="${esc(id)}">Eliminar</button>`:''}<button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="pmp-save" data-id="${esc(id||'')}" data-contrato="${c?1:''}">Guardar</button></footer></div>`);
+  PMEQ = pmpEqs(p).map(e=>({...e})); if (!PMEQ.length) PMEQ = [{equipo:'', cantidad:1, valor:''}]; pmEqRender();
+  $('#pm-eqbox').addEventListener('input', pmEqRead);
   const u=$('#pm-ult'), per=$('#pm-per'), pr=$('#pm-prox');
   const auto = () => { if (u.value && +per.value) pr.value = addMonths(u.value, +per.value); };
   u.addEventListener('change', auto); per.addEventListener('change', auto);
+}
+let PMEQ = [];
+function pmEqRender(){
+  $('#pm-eqbox').innerHTML = PMEQ.map((e,i)=>`<div class="eqrow" data-i="${i}"><input class="in" data-eqf="equipo" list="pm-eqs" value="${esc(e.equipo||'')}" placeholder="Ej: Split muro" aria-label="Equipo ${i+1}"><input class="in num" type="number" min="0" data-eqf="cantidad" value="${esc(e.cantidad??'')}" aria-label="Cantidad equipo ${i+1}"><input class="in num" type="number" min="0" data-eqf="valor" value="${esc(e.valor??'')}" placeholder="Neto" aria-label="Valor unitario equipo ${i+1}"><span class="sub money"></span><button type="button" class="btn ghost sm" data-act="pm-eq-del" data-i="${i}" aria-label="Quitar equipo ${i+1}" ${PMEQ.length<2?'disabled':''}>✕</button></div>`).join('');
+  pmEqTot();
+}
+function pmEqRead(){
+  document.querySelectorAll('#pm-eqbox .eqrow').forEach(r=>{ const e = PMEQ[+r.dataset.i]; r.querySelectorAll('[data-eqf]').forEach(x=>{ e[x.dataset.eqf] = x.dataset.eqf==='equipo' ? x.value : (x.value===''?'':+x.value); }); });
+  pmEqTot();
+}
+function pmEqTot(){
+  document.querySelectorAll('#pm-eqbox .eqrow').forEach(r=>{ const e = PMEQ[+r.dataset.i]; r.querySelector('.sub').textContent = (+e.cantidad||0)*(+e.valor||0) ? clp((+e.cantidad||0)*(+e.valor||0)) : '—'; });
+  const n = PMEQ.reduce((s,e)=>s+(+e.cantidad||0),0), t = PMEQ.reduce((s,e)=>s+(+e.cantidad||0)*(+e.valor||0),0);
+  $('#pm-eqtot').innerHTML = `${n} equipo${n===1?'':'s'} · <b>${clp(t)}</b> neto por mantención`;
 }
 async function pmpSave(id, isContrato){
   const g = k => $('#pm-'+k).value.trim(), err=$('#pmerr');
   if (!g('emp')) { err.textContent='Ingresa el cliente o institución.'; return; }
   if (isContrato && !g('cn')) { err.textContent='Ingresa el nombre del contrato.'; return; }
+  pmEqRead(); const eqs = PMEQ.map(e=>({equipo:String(e.equipo||'').trim(), cantidad:e.cantidad===''?'':+e.cantidad, valor:e.valor===''?'':+e.valor})).filter(e=>e.equipo || +e.cantidad || +e.valor);
   const prev = id ? strip(S.pmp.get(id)) : {historial:[], estado:'pendiente', creado:today()};
-  const data = {...prev, empresa:g('emp'), local:g('loc'), tipo:g('tipo'), equipo:g('eq'), cantidad:g('cant')===''?'':+g('cant'), valor:g('val')===''?'':+g('val'),
+  const data = {...prev, empresa:g('emp'), local:g('loc'), tipo:g('tipo'), equipos:eqs, equipo:eqs.map(e=>e.equipo).filter(Boolean).join(', '), cantidad:eqs.reduce((s,e)=>s+(+e.cantidad||0),0)||'', valor:eqs.length===1?eqs[0].valor:'',
     periodicidad:+g('per')||null, ultima:g('ult'), proxima:g('prox'), limite:g('lim'), coordinar:$('#pm-coord').checked, contacto:g('con'), telefono:g('tel'), correo:g('mail'), notas:g('notas'),
     activo: id ? $('#pm-act').checked : true,
     contrato: isContrato ? {nombre:g('cn'), inicio:g('ci'), fin:g('cf'), detalle:g('cd')} : null};
@@ -2272,6 +2307,8 @@ Object.assign(ACT, {
   fag: b => { S.fag = b.dataset.k; render(); },
   fpmp: b => { S.fpmp = b.dataset.k; render(); },
   'pmp-new': b => pmpModal(null, !!b.dataset.contrato),
+  'pm-eq-add': () => { pmEqRead(); PMEQ.push({equipo:'', cantidad:1, valor:''}); pmEqRender(); $('#pm-eqbox .eqrow:last-child input')?.focus(); },
+  'pm-eq-del': b => { pmEqRead(); if (PMEQ.length>1) PMEQ.splice(+b.dataset.i,1); pmEqRender(); },
   'pmp-edit': b => pmpModal(b.dataset.id),
   'pmp-save': b => pmpSave(b.dataset.id||null, !!b.dataset.contrato),
   'pmp-del': b => modal(`<div class="dlg" style="width:min(420px,100%)"><header><h2>¿Eliminar este programa?</h2></header><div class="body"><p>Se borra con su historial y deja de aparecer en la Agenda.</p><p class="err" id="pdel"></p></div><footer><button class="btn" data-act="close">Cancelar</button><button class="btn red" data-act="pmp-del-ok" data-id="${esc(b.dataset.id)}">Eliminar</button></footer></div>`),
@@ -2288,23 +2325,33 @@ Object.assign(ACT, {
     if (b.dataset.col==='instalaciones') return ACT['ag-cot'](b);
     const p = S.pmp.get(b.dataset.id); const m = catAdm().find(s=>s.codigo==='MA-01') || catAdm().find(s=>s.grupo==='mantencion');
     const tipoAire = !p.tipo || p.tipo==='Aire acondicionado';
-    const item = m && tipoAire ? itemFromCat(m, +p.cantidad||1) : {codigo:'', grupo:'mantencion', titulo:'Mantenimiento preventivo '+(p.tipo||'').toLowerCase(), comprende:[], precio:'', cant:+p.cantidad||1, unidad:'unidad'};
-    if (p.valor) item.precio = +p.valor;
-    if (p.equipo) item.comprende = [...item.comprende, `Equipo: ${p.equipo}${p.cantidad?' × '+p.cantidad:''}`];
+    const es = pmpEqs(p);
+    const items = (es.length?es:[{equipo:'', cantidad:1, valor:''}]).map(e=>{ const item = m && tipoAire ? itemFromCat(m, +e.cantidad||1) : {codigo:'', grupo:'mantencion', titulo:'Mantenimiento preventivo '+(p.tipo||'').toLowerCase(), comprende:[], precio:'', cant:+e.cantidad||1, unidad:'unidad'};
+      if (+e.valor) item.precio = +e.valor;
+      if (e.equipo) { if (es.length>1) item.titulo += ' · '+e.equipo; item.comprende = [...item.comprende, `Equipo: ${e.equipo}${e.cantidad?' × '+e.cantidad:''}`]; }
+      return item; });
     if (S.area!=='admin') { S.lastRoute[S.area]=S.route; S.area='admin'; }
-    go('cot-nueva', {pre:{cliente:{nombre:p.contrato?.nombre||p.empresa, sucursal:p.local||'', rut:'', contacto:p.contacto||'', telefono:p.telefono||'', correo:p.correo||'', direccion:''}, tipos:['mantencion'], items:[item], garantia:S.cfg.garMant, notas:`Mantención programada PMP (${perLabel(p.periodicidad).toLowerCase()}).`}});
+    go('cot-nueva', {pre:{cliente:{nombre:p.contrato?.nombre||p.empresa, sucursal:p.local||'', rut:'', contacto:p.contacto||'', telefono:p.telefono||'', correo:p.correo||'', direccion:''}, tipos:['mantencion'], items, garantia:S.cfg.garMant, notas:`Mantención programada PMP (${perLabel(p.periodicidad).toLowerCase()}).`}});
   },
   'inst-pmp': b => instPmpModal(b.dataset.id),
   'inst-pmp-ok': async b => { const i = S.instalaciones.get(b.dataset.id), cl = i.cliente||{}, pid = uid('p');
     try { busy(true);
-      await Data.set('pmp', pid, {empresa:cl.nombre||'', local:cl.sucursal||i.ubicacion||'', tipo:'Aire acondicionado', equipo:i.equipo, cantidad:+i.cantidad||1, valor:+$('#ip-val').value||'', periodicidad:+$('#ip-per').value, ultima:i.ultimaMantencion||'', proxima:$('#ip-prox').value||i.proxima, limite:'', coordinar:false, contacto:cl.contacto||'', telefono:cl.telefono||'', correo:cl.correo||'', notas:`Instalado el ${fdate(i.fechaInstalacion)}${i.ubicacion?' en '+i.ubicacion:''}.`, activo:true, contrato:null, historial:[], estado:'pendiente', instalacionId:i.id, creado:today()});
+      await Data.set('pmp', pid, {empresa:cl.nombre||'', local:cl.sucursal||i.ubicacion||'', tipo:'Aire acondicionado', equipos:[{equipo:i.equipo, cantidad:+i.cantidad||1, valor:+$('#ip-val').value||''}], equipo:i.equipo, cantidad:+i.cantidad||1, valor:+$('#ip-val').value||'', periodicidad:+$('#ip-per').value, ultima:i.ultimaMantencion||'', proxima:$('#ip-prox').value||i.proxima, limite:'', coordinar:false, contacto:cl.contacto||'', telefono:cl.telefono||'', correo:cl.correo||'', notas:`Instalado el ${fdate(i.fechaInstalacion)}${i.ubicacion?' en '+i.ubicacion:''}.`, activo:true, contrato:null, historial:[], estado:'pendiente', instalacionId:i.id, creado:today()});
       await Data.set('instalaciones', i.id, {...strip(i), pmpId:pid});
       modal(''); toast('Agregado al programa PMP'); } catch(e){ $('#iperr').textContent=writeErr(e); } finally { busy(false); } },
 });
 
 /* ================= EXTINTOR: finanzas ================= */
-const FIN_TIPOS = [['auto','AC Automotriz'],['externo','Externos'],['factura','Facturas']];
-const FIN_SERIE = {auto:'var(--s1)', externo:'var(--s2)', factura:'var(--s3)'};
+/* Ingresos: el servicio (qué se hizo) y el documento (factura, boleta o sin documento) van por separado */
+const FIN_SERV = [['auto','AC Automotriz'],['instalacion','Instalación HVAC'],['mantencion','Mantenimiento HVAC'],['cortina','Cortina Metálica'],['electrico','Trabajos eléctricos']];
+const FIN_TIPOS_ALL = [...FIN_SERV, ['otro','Sin clasificar']];
+const FIN_DOCS = [['factura','Factura'],['boleta','Boleta'],['na','N/A']];
+const FIN_SERIE = {auto:'var(--s1)', instalacion:'var(--s2)', mantencion:'var(--s3)', cortina:'var(--s4)', electrico:'var(--s5)', otro:'var(--s-otro)'};
+/* Los ingresos anteriores a este cambio no guardan el servicio: se deduce del tipo antiguo y del detalle. Al editarlos se guarda el servicio elegido. */
+const servOf = i => i.servicio || (i.tipo==='auto' ? 'auto' : /cortina/i.test(i.detalle||'') ? 'cortina' : /el[eé]ctric/i.test(i.detalle||'') ? 'electrico' : /instal/i.test(i.detalle||'') ? 'instalacion' : /manten/i.test(i.detalle||'') ? 'mantencion' : 'otro');
+const docOf = i => ['factura','boleta','na'].includes(i.documento) ? i.documento : (i.tipo==='factura' ? 'factura' : 'na');
+const docTxt = i => { const d = docOf(i); return d==='na' ? 'Sin documento' : (d==='factura'?'Factura':'Boleta') + (i.nFactura ? ' N° '+i.nFactura : ''); };
+const finSeries = () => finIngs().some(i=>servOf(i)==='otro') ? FIN_TIPOS_ALL : FIN_SERV;
 const FORMAS_PAGO = ['Transferencia','Efectivo','Tarjeta','Tarjeta de débito','Tarjeta de crédito','Cheque','Otro'];
 const GASTO_TIPOS = [['fijo','Gastos fijos'],['variable','Gastos variables'],['directo','Costos directos e insumos']];
 const GASTO_CATS = {
@@ -2312,7 +2359,7 @@ const GASTO_CATS = {
   variable:['Combustible','Colación','Estacionamiento y peajes','Mantención vehículo','Herramientas','Reparaciones','Rendiciones','Otros variables'],
   directo:['Equipos','Repuestos y materiales','Refrigerante','Mano de obra externa','Subcontratos','Fletes','Otros directos']};
 const MES_CORTO = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-const finTipoLabel = k => lbl(FIN_TIPOS,k);
+const finTipoLabel = k => lbl(FIN_TIPOS_ALL,k);
 const ingIva = i => i.afecto===false ? 0 : Math.round((+i.neto||0)*0.19);
 const ingBruto = i => (+i.neto||0) + ingIva(i);
 const gNeto = g => g.conFactura ? Math.round((+g.monto||0)/1.19) : (+g.monto||0);
@@ -2321,21 +2368,21 @@ const finIngs = () => [...S.finingresos.values()];
 const finGastos = () => [...S.fingastos.values()].filter(g=>!g.omitido && !g.recuperable);
 const finFecha = (i, base) => base==='caja' ? (i.pagado ? (i.fechaPago||i.fecha) : '') : (i.soloCaja ? '' : i.fecha);
 const diasEmitida = i => -daysTo(i.fechaFactura||i.fecha);
-const vencida = i => !i.pagado && i.tipo==='factura' && diasEmitida(i) > 30;
+const vencida = i => !i.pagado && docOf(i)==='factura' && diasEmitida(i) > 30;
 const finCfg = () => S.finconfig || {};
 const metaMes = ym => { const c = finCfg(); return +((c.metas||{})[ym] ?? c.metaDefault ?? 12000000); };
 const ymOf = d => String(d||'').slice(0,7);
 const ymLabel = ym => cap(new Date(ym+'-15T12:00:00').toLocaleDateString('es-CL',{month:'long',year:'numeric'}));
 const ymAdd = (ym,n) => addMonths(ym+'-01', n).slice(0,7);
-const tagFin = k => `<span class="ttag fin-${k}">${esc(finTipoLabel(k))}</span>`;
+const tagFin = k => `<span class="ttag" style="color:${FIN_SERIE[k]};border-color:color-mix(in srgb,${FIN_SERIE[k]} 40%,var(--line))">${esc(finTipoLabel(k))}</span>`;
 function ingPill(i){
   if (i.pagado) return `<span class="pill st-aceptada">Pagado</span>`;
   if (vencida(i)) return `<span class="pill st-rechazada">Vencida · ${diasEmitida(i)} días</span>`;
   return `<span class="pill st-pendiente">Por cobrar</span>`;
 }
 function finAgg(year, base){
-  const m = Array.from({length:12},()=>({auto:0,externo:0,factura:0,ing:0,fijo:0,variable:0,directo:0,gas:0}));
-  finIngs().forEach(i=>{ const f = finFecha(i, base); if (!f || f.slice(0,4)!==String(year)) return; const x = m[+f.slice(5,7)-1]; x[i.tipo] = (x[i.tipo]||0) + (+i.neto||0); x.ing += (+i.neto||0); });
+  const m = Array.from({length:12},()=>({...Object.fromEntries(FIN_TIPOS_ALL.map(([k])=>[k,0])),ing:0,fijo:0,variable:0,directo:0,gas:0}));
+  finIngs().forEach(i=>{ const f = finFecha(i, base); if (!f || f.slice(0,4)!==String(year)) return; const x = m[+f.slice(5,7)-1]; x[servOf(i)] += (+i.neto||0); x.ing += (+i.neto||0); });
   finGastos().forEach(g=>{ if (String(g.fecha).slice(0,4)!==String(year)) return; const x = m[+g.fecha.slice(5,7)-1]; x[g.tipo] = (x[g.tipo]||0) + gNeto(g); x.gas += gNeto(g); });
   m.forEach(x=>x.util = x.ing - x.gas);
   return m;
@@ -2348,13 +2395,14 @@ function porRegistrar(){
   [...S.cotizaciones.values()].filter(q=>q.estado==='aceptada').forEach(q=>{ const key='cot:'+q.id; if (linked.has(key)||omit.has(key.replace(/:/g,'_'))) return;
     out.push({key, fecha:q.fecha, titulo:`Cotización N° ${pad(q.numero)} aceptada · ${q.cliente?.nombre||''}`, sub:(q.items||[])[0]?.titulo||'', neto:cotTotals(q).neto, pre:finPreCot(q)}); });
   pmpList().forEach(p=>(p.historial||[]).forEach(h=>{ if (!(+h.valor)) return; const key=`pmp:${p.id}:${h.fecha}`; if (linked.has(key)||omit.has(key.replace(/:/g,'_'))) return;
-    out.push({key, fecha:h.fecha, titulo:`Mantención ${p.contrato?.nombre||p.empresa}${p.local?' · '+p.local:''}`, sub:`${p.equipo||p.tipo} × ${p.cantidad||''}`, neto:+h.valor, pre:finPrePmp(p,h)}); }));
+    out.push({key, fecha:h.fecha, titulo:`Mantención ${p.contrato?.nombre||p.empresa}${p.local?' · '+p.local:''}`, sub:pmpEqTxt(p)||p.tipo||'', neto:+h.valor, pre:finPrePmp(p,h)}); }));
   return out.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
 }
 function finPreTrabajo(t){ const v=veh(t.vehiculoId), c=cli(t.clienteId), T=totals(t);
-  return {tipo:'auto', fecha:t.fechaEntrega||t.fecha||today(), cliente:c?.nombre||'', detalle:[v?`${v.marca} ${v.modelo} ${fmtPat(v.patente)}`:'', (t.items||[]).map(i=>i.nombre).join(', ')].filter(Boolean).join(' · '), neto:T.neto, afecto:T.modo!=='sin', pagado:true, fechaPago:t.fechaEntrega||today(), formaPago:'Transferencia', origen:{key:'trabajo:'+t.id, label:'Trabajo N° '+pad(t.numero)}}; }
-function finPreCot(q){ return {tipo:isAutoQ(q)?'auto':'factura', fecha:today(), cliente:q.cliente?.nombre||'', detalle:[(q.items||[]).map(i=>i.titulo).join(', '), q.cliente?.sucursal].filter(Boolean).join(' · '), neto:cotTotals(q).neto, afecto:true, pagado:false, nFactura:'', nOC:'', origen:{key:'cot:'+q.id, label:'Cotización N° '+pad(q.numero)}}; }
-function finPrePmp(p,h){ return {tipo:'factura', fecha:h.fecha, cliente:p.contrato?.nombre||p.empresa, detalle:`Mantención ${(p.equipo||p.tipo||'').toLowerCase()} ${p.local?'· '+p.local:''}`.trim(), neto:+h.valor, afecto:true, pagado:false, origen:{key:`pmp:${p.id}:${h.fecha}`, label:'PMP'}}; }
+  return {tipo:'auto', servicio:'auto', documento:'na', fecha:t.fechaEntrega||t.fecha||today(), cliente:c?.nombre||'', detalle:[v?`${v.marca} ${v.modelo} ${fmtPat(v.patente)}`:'', (t.items||[]).map(i=>i.nombre).join(', ')].filter(Boolean).join(' · '), neto:T.neto, afecto:T.modo!=='sin', pagado:true, fechaPago:t.fechaEntrega||today(), formaPago:'Transferencia', origen:{key:'trabajo:'+t.id, label:'Trabajo N° '+pad(t.numero)}}; }
+const cotServ = q => isAutoQ(q) ? 'auto' : ({mantencion:'mantencion', instalacion:'instalacion', electrico:'electrico'})[(q.tipos||[])[0]] || 'mantencion';
+function finPreCot(q){ return {tipo:isAutoQ(q)?'auto':'factura', servicio:cotServ(q), documento:isAutoQ(q)?'na':'factura', fecha:today(), cliente:q.cliente?.nombre||'', detalle:[(q.items||[]).map(i=>i.titulo).join(', '), q.cliente?.sucursal].filter(Boolean).join(' · '), neto:cotTotals(q).neto, afecto:true, pagado:false, nFactura:'', nOC:'', origen:{key:'cot:'+q.id, label:'Cotización N° '+pad(q.numero)}}; }
+function finPrePmp(p,h){ return {tipo:'factura', servicio:p.tipo==='Cortina metálica'?'cortina':'mantencion', documento:'factura', fecha:h.fecha, cliente:p.contrato?.nombre||p.empresa, detalle:`Mantención ${(pmpEqTxt(p)||p.tipo||'').toLowerCase()} ${p.local?'· '+p.local:''}`.trim(), neto:+h.valor, afecto:true, pagado:false, origen:{key:`pmp:${p.id}:${h.fecha}`, label:'PMP'}}; }
 
 /* ---------- shared UI ---------- */
 function finNav(cur){
@@ -2407,11 +2455,11 @@ Views.fin = () => {
     <div class="kpi ${venc.length?'alert':''}" data-act="nav" data-k="fin-cob" role="button" tabindex="0"><span>Por cobrar</span><b>${clp(pend.reduce((s,x)=>s+ingBruto(x),0))}</b><small>${pend.length} pendiente${pend.length===1?'':'s'}${venc.length?` · <b style="color:var(--red)">${venc.length} vencida${venc.length>1?'s':''} +30 días</b>`:''} · con IVA</small></div>
   </div>
   <div class="panel" style="margin-top:14px"><div class="row" style="margin-bottom:6px"><h3 class="grow" style="margin:0">Ingresos y gastos por mes · ${year}</h3>
-    <div class="legend">${FIN_TIPOS.map(([k,l])=>`<span><i style="background:${FIN_SERIE[k]}"></i>${l}</span>`).join('')}<span><i style="background:var(--s-gasto)"></i>Gastos</span></div></div>
+    <div class="legend">${finSeries().map(([k,l])=>`<span><i style="background:${FIN_SERIE[k]}"></i>${l}</span>`).join('')}<span><i style="background:var(--s-gasto)"></i>Gastos</span></div></div>
     <div class="chartbox" id="ch-mes">${monthChart(agg)}</div>
-    <div class="tblwrap" style="margin-top:10px"><table class="tbl small"><thead><tr><th>Mes</th>${FIN_TIPOS.map(([,l])=>`<th class="r">${l}</th>`).join('')}<th class="r">Total ingresos</th><th class="r">Gastos</th><th class="r">Utilidad</th><th class="r">Meta</th></tr></thead><tbody>
-      ${agg.map((x,i)=>{ const ym=`${year}-${String(i+1).padStart(2,'0')}`, mt=metaMes(ym); return `<tr><td><button class="lnk" data-act="fin-goto-mes" data-ym="${ym}">${MES_CORTO[i]}</button></td>${FIN_TIPOS.map(([k])=>`<td class="r money">${x[k]?clp(x[k]):'<span class="muted">—</span>'}</td>`).join('')}<td class="r money"><b>${clp(x.ing)}</b></td><td class="r money">${x.gas?clp(x.gas):'<span class="muted">—</span>'}</td><td class="r money" style="color:${x.util<0?'var(--red)':'inherit'}">${clp(x.util)}</td><td class="r small">${x.ing&&mt?Math.round(x.ing/mt*100)+'%':'—'}</td></tr>`; }).join('')}
-      <tr style="font-weight:700"><td>Total</td>${FIN_TIPOS.map(([k])=>`<td class="r money">${clp(sum(agg,k))}</td>`).join('')}<td class="r money">${clp(sum(agg,'ing'))}</td><td class="r money">${clp(gastos)}</td><td class="r money">${clp(util)}</td><td></td></tr>
+    <div class="tblwrap" style="margin-top:10px"><table class="tbl small"><thead><tr><th>Mes</th>${finSeries().map(([,l])=>`<th class="r">${l}</th>`).join('')}<th class="r">Total ingresos</th><th class="r">Gastos</th><th class="r">Utilidad</th><th class="r">Meta</th></tr></thead><tbody>
+      ${agg.map((x,i)=>{ const ym=`${year}-${String(i+1).padStart(2,'0')}`, mt=metaMes(ym); return `<tr><td><button class="lnk" data-act="fin-goto-mes" data-ym="${ym}">${MES_CORTO[i]}</button></td>${finSeries().map(([k])=>`<td class="r money">${x[k]?clp(x[k]):'<span class="muted">—</span>'}</td>`).join('')}<td class="r money"><b>${clp(x.ing)}</b></td><td class="r money">${x.gas?clp(x.gas):'<span class="muted">—</span>'}</td><td class="r money" style="color:${x.util<0?'var(--red)':'inherit'}">${clp(x.util)}</td><td class="r small">${x.ing&&mt?Math.round(x.ing/mt*100)+'%':'—'}</td></tr>`; }).join('')}
+      <tr style="font-weight:700"><td>Total</td>${finSeries().map(([k])=>`<td class="r money">${clp(sum(agg,k))}</td>`).join('')}<td class="r money">${clp(sum(agg,'ing'))}</td><td class="r money">${clp(gastos)}</td><td class="r money">${clp(util)}</td><td></td></tr>
     </tbody></table></div></div>
   <div class="two" style="margin-top:14px">
     <div class="panel"><h3>Gastos por categoría · ${year}</h3>${catTop.length?`<div class="hbars">${catTop.map(([k,v])=>`<div class="hb" title="${esc(k)}: ${clp(v)}"><span class="l">${esc(k)}</span><span class="b"><i style="width:${Math.max(1.5,v/catMax*100)}%"></i></span><span class="v money">${clp(v)}</span></div>`).join('')}</div>`:'<p class="muted small">Sin gastos registrados este año.</p>'}</div>
@@ -2435,11 +2483,11 @@ function monthChart(agg){
   const rt = (x,y0,w,h,r,fill) => { if (h<=0) return ''; r=Math.min(r,h,w/2); return `<path d="M${x},${y0+h}V${y0+r}Q${x},${y0} ${x+r},${y0}H${x+w-r}Q${x+w},${y0} ${x+w},${y0+r}V${y0+h}Z" fill="${fill}"/>`; };
   agg.forEach((x,i)=>{
     const cx = L + col*i + col/2, x1 = cx - bw - 1, x2 = cx + 1;
-    let acc = 0; const segs = FIN_TIPOS.map(([k])=>[k,x[k]]).filter(z=>z[1]>0);
+    let acc = 0; const segs = finSeries().map(([k])=>[k,x[k]]).filter(z=>z[1]>0);
     segs.forEach(([k,v],j)=>{ const top = j===segs.length-1; const y0 = y(acc+v), h = (y(acc)-y0) - (top?0:2); s += top ? rt(x1,y0,bw,h,3,FIN_SERIE[k]) : `<rect x="${x1}" y="${y0+2}" width="${bw}" height="${Math.max(0,h)}" fill="${FIN_SERIE[k]}"/>`; acc += v; });
     if (x.gas>0) s += rt(x2, y(x.gas), bw, y(0)-y(x.gas), 3, 'var(--s-gasto)');
     s += `<text x="${cx}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--muted)">${MES_CORTO[i]}</text>`;
-    const tip = `<b>${MES_CORTO[i]}</b>${FIN_TIPOS.map(([k,l])=>x[k]?`<div><i style="background:${FIN_SERIE[k]}"></i>${l}<span>${clp(x[k])}</span></div>`:'').join('')}<div><i></i>Total ingresos<span>${clp(x.ing)}</span></div><div><i style="background:var(--s-gasto)"></i>Gastos<span>${clp(x.gas)}</span></div><div><i></i>Utilidad<span>${clp(x.util)}</span></div>`;
+    const tip = `<b>${MES_CORTO[i]}</b>${finSeries().map(([k,l])=>x[k]?`<div><i style="background:${FIN_SERIE[k]}"></i>${l}<span>${clp(x[k])}</span></div>`:'').join('')}<div><i></i>Total ingresos<span>${clp(x.ing)}</span></div><div><i style="background:var(--s-gasto)"></i>Gastos<span>${clp(x.gas)}</span></div><div><i></i>Utilidad<span>${clp(x.util)}</span></div>`;
     s += `<rect x="${L+col*i}" y="${T}" width="${col}" height="${ph}" fill="transparent" data-tip="${esc(tip)}" class="hit"/>`;
   });
   s += `<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)" stroke-width="1"/></svg><div class="tip" hidden></div>`;
@@ -2461,8 +2509,8 @@ Views['fin-mes'] = () => {
   const g = finGuard(); if (g) return g;
   const ym = S.finMes || ymOf(today()), base = S.finBase||'ventas';
   const [Y,M] = ym.split('-').map(Number), dias = new Date(Y,M,0).getDate();
-  const porDia = Array.from({length:dias+1},()=>({auto:0,externo:0,factura:0,t:0}));
-  finIngs().forEach(i=>{ const f=finFecha(i,base); if (ymOf(f)!==ym) return; const d=+f.slice(8,10); porDia[d][i.tipo]+=(+i.neto||0); porDia[d].t+=(+i.neto||0); });
+  const porDia = Array.from({length:dias+1},()=>({...Object.fromEntries(FIN_TIPOS_ALL.map(([k])=>[k,0])),t:0}));
+  finIngs().forEach(i=>{ const f=finFecha(i,base); if (ymOf(f)!==ym) return; const d=+f.slice(8,10); porDia[d][servOf(i)]+=(+i.neto||0); porDia[d].t+=(+i.neto||0); });
   const total = porDia.reduce((s,x)=>s+x.t,0), meta = metaMes(ym), pct = meta ? total/meta*100 : 0;
   const maxD = Math.max(1,...porDia.map(x=>x.t));
   const first = (new Date(Y,M-1,1).getDay()+6)%7;
@@ -2471,11 +2519,11 @@ Views['fin-mes'] = () => {
   const hoy = today();
   const cal = weeks.map((wk,wi)=>{ const ds = wk.filter(Boolean); const wt = ds.reduce((s,d)=>s+porDia[d].t,0); const wm = Math.round(meta*ds.length/dias);
     return wk.map(d=>{ if (!d) return `<div class="cd empty"></div>`; const x=porDia[d], iso=`${ym}-${String(d).padStart(2,'0')}`, a = x.t ? 0.12 + 0.6*x.t/maxD : 0;
-      const tip = `<b>${fdate(iso)}</b>${FIN_TIPOS.map(([k,l])=>x[k]?`<div><i style="background:${FIN_SERIE[k]}"></i>${l}<span>${clp(x[k])}</span></div>`:'').join('')||'<div>Sin ingresos</div>'}`;
+      const tip = `<b>${fdate(iso)}</b>${finSeries().map(([k,l])=>x[k]?`<div><i style="background:${FIN_SERIE[k]}"></i>${l}<span>${clp(x[k])}</span></div>`:'').join('')||'<div>Sin ingresos</div>'}`;
       return `<div class="cd hit ${iso===hoy?'today':''}" data-tip="${esc(tip)}" style="--a:${a.toFixed(2)}"><span class="dn">${d}</span>${x.t?`<span class="dv">${clpK(x.t)}</span>`:''}</div>`; }).join('')
       + `<div class="cw"><b class="money">${clp(wt)}</b><small>meta ${clpK(wm)} · ${wm?Math.round(wt/wm*100):0}%</small></div>`; }).join('');
   const mi = finIngs().filter(i=>ymOf(finFecha(i,base))===ym), mg = finGastos().filter(x=>ymOf(x.fecha)===ym);
-  const byT = k => mi.filter(i=>i.tipo===k).reduce((s,i)=>s+(+i.neto||0),0), byG = k => mg.filter(x=>x.tipo===k).reduce((s,x)=>s+gNeto(x),0);
+  const byT = k => mi.filter(i=>servOf(i)===k).reduce((s,i)=>s+(+i.neto||0),0), byG = k => mg.filter(x=>x.tipo===k).reduce((s,x)=>s+gNeto(x),0);
   const gas = mg.reduce((s,x)=>s+gNeto(x),0);
   const debito = finIngs().filter(i=>!i.soloCaja && ymOf(i.fechaFactura||i.fecha)===ym).reduce((s,i)=>s+ingIva(i),0), credito = mg.reduce((s,x)=>s+gIva(x),0), f29 = debito-credito;
   return `<div class="head"><div><h1>${ymLabel(ym)}</h1><p>Avance del mes y registro diario de ingresos</p></div><div class="row"><button class="btn" data-act="fin-mes-mv" data-n="-1" aria-label="Mes anterior">←</button><button class="btn" data-act="fin-mes-mv" data-n="0">Hoy</button><button class="btn" data-act="fin-mes-mv" data-n="1" aria-label="Mes siguiente">→</button></div></div>
@@ -2488,7 +2536,7 @@ Views['fin-mes'] = () => {
     <div class="calwrap"><div class="calgrid"><div class="ch">Lun</div><div class="ch">Mar</div><div class="ch">Mié</div><div class="ch">Jue</div><div class="ch">Vie</div><div class="ch">Sáb</div><div class="ch">Dom</div><div class="ch r">Semana</div>${cal}<div class="tip" hidden></div></div></div></div>
   <div class="two" style="margin-top:14px">
     <div class="panel"><h3>Resultado del mes</h3><div class="sumtbl">
-      ${FIN_TIPOS.map(([k,l])=>`<div><span><i style="background:${FIN_SERIE[k]}"></i>${l}</span><span class="money">${clp(byT(k))}</span></div>`).join('')}
+      ${finSeries().map(([k,l])=>`<div><span><i style="background:${FIN_SERIE[k]}"></i>${l}</span><span class="money">${clp(byT(k))}</span></div>`).join('')}
       <div class="t"><span>Total ingresos</span><span class="money">${clp(total)}</span></div>
       ${GASTO_TIPOS.map(([k,l])=>`<div><span>${l}</span><span class="money">− ${clp(byG(k))}</span></div>`).join('')}
       <div class="t"><span>Utilidad del mes</span><span class="money" style="color:${total-gas<0?'var(--red)':'var(--ok)'}">${clp(total-gas)}</span></div></div></div>
@@ -2509,37 +2557,54 @@ Views['fin-ing'] = () => {
   const pers = [...new Set([ymOf(today()), ...finIngs().map(i=>ymOf(i.soloCaja?(i.fechaPago||i.fecha):i.fecha)).filter(Boolean)])].sort().reverse();
   const yrs = [...new Set(pers.map(p=>p.slice(0,4)))];
   const fRef = i => i.soloCaja ? (i.fechaPago||i.fecha) : i.fecha;
-  const list = finIngs().filter(i=>(per==='todo'||(per.length===4?String(fRef(i)).startsWith(per):ymOf(fRef(i))===per)) && (ft==='todos'||i.tipo===ft) && (fe==='todos'||(fe==='pagado'?i.pagado:!i.pagado)) && (!q||[i.cliente,i.detalle,i.nFactura,i.nOC].join(' ').toLowerCase().includes(q)))
+  const list = finIngs().filter(i=>(per==='todo'||(per.length===4?String(fRef(i)).startsWith(per):ymOf(fRef(i))===per)) && (ft==='todos'||servOf(i)===ft) && (fe==='todos'||(fe==='pagado'?i.pagado:!i.pagado)) && (!q||[i.cliente,i.detalle,i.nFactura,i.nOC].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)) || (+b.nFactura||0)-(+a.nFactura||0));
   const tN = list.reduce((s,i)=>s+(+i.neto||0),0), tB = list.reduce((s,i)=>s+ingBruto(i),0);
-  return `<div class="head"><div><h1>Ingresos</h1><p>AC Automotriz, externos y facturas en un solo registro</p></div><button class="btn pri" data-act="fin-ing-new">+ Nuevo ingreso</button></div>
+  /* panel: ingresos de un día, por servicio */
+  const dia = S.finDia || today(), dbase = S.finDiaBase || 'servicio', ds = S.finDiaServ || 'todos';
+  const delDia = finIngs().filter(i => dbase==='pago' ? (i.pagado && (i.fechaPago||i.fecha)===dia) : i.fecha===dia);
+  const porServ = finSeries().map(([k,l])=>({k, l, a:delDia.filter(i=>servOf(i)===k)})).filter(x=>x.a.length);
+  const selDia = (ds==='todos' ? delDia : delDia.filter(i=>servOf(i)===ds)).sort((a,b)=>String(a.cliente).localeCompare(String(b.cliente),'es'));
+  const sN = a => a.reduce((s,i)=>s+(+i.neto||0),0), sB = a => a.reduce((s,i)=>s+ingBruto(i),0);
+  const side = `<aside class="panel ingside" aria-label="Ingresos del día"><h3>Ingresos del día</h3>
+    <div class="f"><label for="fd-dia">Día</label><input class="in" id="fd-dia" type="date" value="${esc(dia)}"></div>
+    <div class="seg" role="group" aria-label="Fecha considerada"><button data-act="fd-base" data-k="servicio" aria-pressed="${dbase==='servicio'}">Fecha del servicio</button><button data-act="fd-base" data-k="pago" aria-pressed="${dbase==='pago'}">Fecha de pago</button></div>
+    <div class="f"><label for="fd-serv">Servicio</label><select class="in" id="fd-serv"><option value="todos">Todos los servicios</option>${finSeries().map(([k,l])=>`<option value="${k}" ${ds===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    ${porServ.length ? `<div class="sumtbl">${porServ.map(x=>`<div ${ds!=='todos'&&ds!==x.k?'style="opacity:.5"':''}><span><i style="background:${FIN_SERIE[x.k]}"></i>${x.l} <span class="muted small">(${x.a.length})</span></span><span class="money">${clp(sN(x.a))}</span></div>`).join('')}
+      <div class="t"><span>${ds==='todos'?'Total del día':finTipoLabel(ds)} · neto</span><span class="money">${clp(sN(selDia))}</span></div><div><span>Con IVA</span><span class="money">${clp(sB(selDia))}</span></div></div>
+      ${selDia.length?`<div class="dlist">${selDia.map(i=>`<div><b>${esc(i.cliente||'—')}</b><span class="money">${clp(i.neto)}</span><small>${esc(finTipoLabel(servOf(i)))} · ${esc(docTxt(i))}${i.detalle?' · '+esc(i.detalle):''}</small></div>`).join('')}</div>`:`<p class="small muted" style="margin:10px 0 0">Sin ingresos de ${esc(finTipoLabel(ds))} este día.</p>`}`
+      : `<p class="small muted" style="margin:0">Sin ingresos registrados el ${fdate(dia)}${dbase==='pago'?' (por fecha de pago)':''}.</p>`}
+    <p class="small muted" style="margin:12px 0 0">Montos netos (sin IVA), salvo donde se indica.</p></aside>`;
+  return `<div class="head"><div><h1>Ingresos</h1><p>Todos los servicios en un solo registro: AC Automotriz, HVAC, cortinas metálicas y trabajos eléctricos</p></div><button class="btn pri" data-act="fin-ing-new">+ Nuevo ingreso</button></div>
   ${finNav('fin-ing')}
   ${pr.length?`<div class="panel" style="margin-bottom:14px;border-color:var(--warn)"><h3>Por registrar <span class="dot">${pr.length}</span></h3><p class="small muted" style="margin:-6px 0 10px">Servicios realizados en la app que aún no están en el registro de ingresos.</p><div class="list">${pr.map(x=>`<div class="item" style="cursor:default"><div class="grow"><div class="t">${esc(x.titulo)}</div><div class="s">${fdate(x.fecha)}${x.sub?' · '+esc(x.sub):''}</div></div><div class="r"><span class="money">${clp(x.neto)}</span><div class="row" style="gap:6px"><button class="btn ghost sm" data-act="fin-omit" data-key="${esc(x.key)}">No registrar</button><button class="btn sm pri" data-act="fin-reg" data-key="${esc(x.key)}">Registrar</button></div></div></div>`).join('')}</div></div>`:''}
   <div class="row" style="margin-bottom:10px"><select class="in" id="fi-per" style="width:auto" aria-label="Período"><option value="todo" ${per==='todo'?'selected':''}>Todo</option>${yrs.map(y=>`<option value="${y}" ${per===y?'selected':''}>Año ${y}</option>${pers.filter(p=>p.startsWith(y)).map(p=>`<option value="${p}" ${per===p?'selected':''}>&nbsp;&nbsp;${ymLabel(p)}</option>`).join('')}`).join('')}</select>
-    <input class="in grow" id="fi-q" placeholder="Buscar cliente, detalle o N° de factura" value="${esc(S.finIngQ||'')}" style="flex:1 1 200px" autocomplete="off"></div>
-  <div class="row" style="margin-bottom:12px;gap:14px"><div class="chips">${[['todos','Todos'],...FIN_TIPOS].map(([k,l])=>`<button class="chip" data-act="fi-tipo" data-k="${k}" aria-pressed="${ft===k}">${l}</button>`).join('')}</div>
+    <input class="in grow" id="fi-q" placeholder="Buscar cliente, detalle o N° de documento" value="${esc(S.finIngQ||'')}" style="flex:1 1 200px" autocomplete="off"></div>
+  <div class="row" style="margin-bottom:12px;gap:14px"><div class="chips">${[['todos','Todos'],...finSeries()].map(([k,l])=>`<button class="chip" data-act="fi-tipo" data-k="${k}" aria-pressed="${ft===k}">${l}</button>`).join('')}</div>
     <div class="chips">${[['todos','Todos'],['pendiente','Por cobrar'],['pagado','Pagados']].map(([k,l])=>`<button class="chip" data-act="fi-est" data-k="${k}" aria-pressed="${fe===k}">${l}</button>`).join('')}</div></div>
-  ${list.length?`<div class="tblwrap panel" style="padding:4px 10px"><table class="tbl"><thead><tr><th>Fecha</th><th>Tipo</th><th>Cliente y detalle</th><th class="r">Neto</th><th class="r">Con IVA</th><th>Estado</th><th></th></tr></thead><tbody>
-    ${list.map(i=>`<tr><td class="small" style="white-space:nowrap">${fdate(i.fecha)}</td><td>${tagFin(i.tipo)}${i.nFactura?`<div class="small muted num">N° ${esc(i.nFactura)}</div>`:i.documento==='boleta'?'<div class="small muted">Boleta</div>':''}</td><td><b>${esc(i.cliente||'—')}</b><div class="small muted">${i.soloCaja?'<span class="ttag">Venta 2025 · solo caja</span> ':''}${i.fechaFactura&&i.fechaFactura!==i.fecha?`Facturada el ${fdate(i.fechaFactura)} · `:''}${i.documento==='boleta'?'Boleta · ':''}${esc(i.detalle||'')}${i.formaPago&&i.pagado?' · '+esc(i.formaPago):''}${i.origen?.label?' · '+esc(i.origen.label):''}</div></td><td class="r money">${clp(i.neto)}</td><td class="r money small">${clp(ingBruto(i))}</td><td>${ingPill(i)}${i.pagado&&i.fechaPago?`<div class="small muted">${fdate(i.fechaPago)}</div>`:''}</td>
+  <div class="ingwrap"><div style="min-width:0">${list.length?`<div class="tblwrap panel" style="padding:4px 10px"><table class="tbl"><thead><tr><th>Fecha</th><th>Servicio</th><th>Cliente y detalle</th><th class="r">Neto</th><th class="r">Con IVA</th><th>Estado</th><th></th></tr></thead><tbody>
+    ${list.map(i=>`<tr><td class="small" style="white-space:nowrap">${fdate(i.fecha)}</td><td>${tagFin(servOf(i))}<div class="small muted">${esc(docTxt(i))}</div></td><td><b>${esc(i.cliente||'—')}</b><div class="small muted">${i.soloCaja?'<span class="ttag">Venta 2025 · solo caja</span> ':''}${i.fechaFactura&&i.fechaFactura!==i.fecha?`Facturada el ${fdate(i.fechaFactura)} · `:''}${esc(i.detalle||'')}${i.formaPago&&i.pagado?' · '+esc(i.formaPago):''}${i.origen?.label?' · '+esc(i.origen.label):''}</div></td><td class="r money">${clp(i.neto)}</td><td class="r money small">${clp(ingBruto(i))}</td><td>${ingPill(i)}${i.pagado&&i.fechaPago?`<div class="small muted">${fdate(i.fechaPago)}</div>`:''}</td>
       <td class="r" style="white-space:nowrap">${i.pagado?'':`<button class="btn sm" data-act="fin-pagar" data-id="${esc(i.id)}">Pagado</button> `}<button class="btn ghost sm" data-act="fin-ing-edit" data-id="${esc(i.id)}">Editar</button></td></tr>`).join('')}
     <tr style="font-weight:700"><td colspan="3">${list.length} registro${list.length>1?'s':''}</td><td class="r money">${clp(tN)}</td><td class="r money small">${clp(tB)}</td><td colspan="2"></td></tr></tbody></table></div>`
-    : `<div class="empty">No hay ingresos en este filtro.</div>`}`;
+    : `<div class="empty">No hay ingresos en este filtro.</div>`}</div>${side}</div>`;
 };
 Views['fin-ing_after'] = () => {
   $('#fi-per')?.addEventListener('change', e=>{ S.finIngPer = e.target.value; render(); });
   $('#fi-q')?.addEventListener('input', e=>{ S.finIngQ = e.target.value; render(); });
+  $('#fd-dia')?.addEventListener('change', e=>{ S.finDia = e.target.value || today(); render(); });
+  $('#fd-serv')?.addEventListener('change', e=>{ S.finDiaServ = e.target.value; render(); });
 };
 
 /* ---------- Cobranza ---------- */
 Views['fin-cob'] = () => {
   const g = finGuard(); if (g) return g;
   const pend = finIngs().filter(i=>!i.pagado).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
-  const grp = [['Vencidas hace más de 60 días', x=>x.tipo==='factura'&&diasEmitida(x)>60, 'critical'],['Vencidas: 31 a 60 días', x=>x.tipo==='factura'&&diasEmitida(x)>30&&diasEmitida(x)<=60, 'serious'],['Facturas al día (hasta 30 días)', x=>x.tipo==='factura'&&diasEmitida(x)<=30, ''],['Otros pendientes (AC Auto y externos)', x=>x.tipo!=='factura', '']];
+  const grp = [['Vencidas hace más de 60 días', x=>docOf(x)==='factura'&&diasEmitida(x)>60, 'critical'],['Vencidas: 31 a 60 días', x=>docOf(x)==='factura'&&diasEmitida(x)>30&&diasEmitida(x)<=60, 'serious'],['Facturas al día (hasta 30 días)', x=>docOf(x)==='factura'&&diasEmitida(x)<=30, ''],['Otros pendientes (boletas y sin documento)', x=>docOf(x)!=='factura', '']];
   return `<div class="head"><div><h1>Cobranza</h1><p>Todo lo pendiente de pago, de lo más antiguo a lo más nuevo. Montos con IVA.</p></div></div>
   ${finNav('fin-cob')}
   <div class="kpis" style="grid-template-columns:repeat(4,1fr)">${grp.map(([l,f,c])=>{ const a=pend.filter(f); return `<div class="kpi ${c==='critical'&&a.length?'alert':''}"><span>${l}</span><b>${clp(a.reduce((s,x)=>s+ingBruto(x),0))}</b><small>${a.length} documento${a.length===1?'':'s'}</small></div>`; }).join('')}</div>
   ${pend.length ? grp.map(([l,f,c])=>{ const a=pend.filter(f); if (!a.length) return '';
-    return `<div class="secthead"><h2>${l}</h2></div><div class="list">${a.map(i=>`<div class="agrow ${c==='critical'?'late':c==='serious'?'soon':''}"><div><div class="row" style="gap:8px">${tagFin(i.tipo)}${i.nFactura?`<span class="num small">N° ${esc(i.nFactura)}</span>`:''}<span class="small ${c?'err':'muted'}">${i.tipo==='factura'?`emitida hace ${diasEmitida(i)} días`:'realizado hace '+diasEmitida(i)+' días'}</span></div>
+    return `<div class="secthead"><h2>${l}</h2></div><div class="list">${a.map(i=>`<div class="agrow ${c==='critical'?'late':c==='serious'?'soon':''}"><div><div class="row" style="gap:8px">${tagFin(servOf(i))}<span class="num small">${esc(docTxt(i))}</span><span class="small ${c?'err':'muted'}">${docOf(i)==='factura'?`emitida hace ${diasEmitida(i)} días`:'realizado hace '+diasEmitida(i)+' días'}</span></div>
       <div style="font-weight:600;margin-top:3px">${esc(i.cliente||'—')}</div><div class="small muted">${fdate(i.fecha)}${i.detalle?' · '+esc(i.detalle):''}${i.nOC?' · OC '+esc(i.nOC):''}</div></div>
       <div class="acts"><span class="money" style="font-size:16px">${clp(ingBruto(i))}</span><button class="btn sm pri" data-act="fin-pagar" data-id="${esc(i.id)}">Pagada</button><button class="btn ghost sm" data-act="fin-ing-edit" data-id="${esc(i.id)}">Editar</button></div></div>`).join('')}</div>`; }).join('')
     : `<div class="empty" style="margin-top:14px">No hay nada pendiente de cobro.</div>`}`;
@@ -2565,18 +2630,19 @@ Views['fin-gas'] = () => {
 
 /* ---------- modals ---------- */
 function ingresoModal(pre, id){
-  const i = id ? S.finingresos.get(id) : {tipo:'auto', fecha:today(), afecto:true, pagado:true, fechaPago:today(), formaPago:'Transferencia', ...(pre||{})};
+  const i = id ? S.finingresos.get(id) : {servicio:'', documento:'factura', fecha:today(), afecto:true, pagado:true, fechaPago:today(), formaPago:'Transferencia', ...(pre||{})};
   const clientes = [...new Set(finIngs().map(x=>x.cliente).filter(Boolean))];
   modal(`<div class="dlg" style="width:min(640px,100%)"><header><h2>${id?'Editar ingreso':'Registrar ingreso'}</h2>${i.origen?.label?`<p class="muted small" style="margin:0">Desde ${esc(i.origen.label)}</p>`:''}</header><div class="body" id="ingbox"><div class="grid">
-    <div class="f c6"><label for="fi-tipo">Tipo</label><select class="in" id="fi-tipo">${FIN_TIPOS.map(([k,l])=>`<option value="${k}" ${i.tipo===k?'selected':''}>${l}</option>`).join('')}</select></div>
-    <div class="f c6"><label for="fi-fecha" id="fi-fl">${i.tipo==='factura'?'Fecha de emisión':'Fecha del servicio'}</label><input class="in" id="fi-fecha" type="date" value="${esc(i.fecha)}"></div>
+    <div class="f c6"><label for="fi-serv">Tipo de servicio <span class="req">*</span></label><select class="in" id="fi-serv">${(()=>{ const sv = id ? servOf(i) : (i.servicio||''); return `<option value="" ${FIN_SERV.some(x=>x[0]===sv)?'':'selected'} disabled>Elige el servicio</option>` + FIN_SERV.map(([k,l])=>`<option value="${k}" ${sv===k?'selected':''}>${l}</option>`).join(''); })()}</select></div>
+    <div class="f c6"><label for="fi-doc">Tipo de documento</label><select class="in" id="fi-doc">${FIN_DOCS.map(([k,l])=>`<option value="${k}" ${docOf(i)===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="f c6"><label for="fi-fecha" id="fi-fl">${docOf(i)==='factura'?'Fecha de emisión':'Fecha del servicio'}</label><input class="in" id="fi-fecha" type="date" value="${esc(i.fecha)}"></div>
     <div class="f c6"><label for="fi-cli">Cliente <span class="req">*</span></label><input class="in" id="fi-cli" list="fi-clis" value="${esc(i.cliente)}" autocomplete="off"><datalist id="fi-clis">${clientes.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
-    <div class="f c6 fac"><label for="fi-nf">N° factura</label><input class="in num" id="fi-nf" value="${esc(i.nFactura||'')}"></div>
+    <div class="f c6 fac"><label for="fi-nf" id="fi-nfl">N° factura</label><input class="in num" id="fi-nf" value="${esc(i.nFactura||'')}"></div>
     <div class="f"><label for="fi-det">Detalle</label><input class="in" id="fi-det" value="${esc(i.detalle)}" placeholder="Servicio, vehículo o lugar"></div>
     <div class="f c4"><label for="fi-neto">Monto neto <span class="req">*</span></label><input class="in num" id="fi-neto" type="number" min="0" value="${esc(i.neto??'')}"></div>
     <div class="f c4"><label>Con IVA</label><div class="in" id="fi-bruto" style="background:none">—</div></div>
     <div class="f c4" style="align-self:end"><label class="check"><input type="checkbox" id="fi-afecto" ${i.afecto!==false?'checked':''}><span class="small">Afecto a IVA (19%)</span></label></div>
-    <div class="f c6 fac"><label for="fi-oc">N° orden de compra</label><input class="in" id="fi-oc" value="${esc(i.nOC||'')}"></div>
+    <div class="f c6 fac oc"><label for="fi-oc">N° orden de compra</label><input class="in" id="fi-oc" value="${esc(i.nOC||'')}"></div>
     <div class="f" style="border-top:1px solid var(--line);padding-top:12px"><label class="check"><input type="checkbox" id="fi-pag" ${i.pagado?'checked':''}><span><b>Pagado</b></span></label></div>
     <div class="f c6 pg"><label for="fi-fp">Fecha de pago</label><input class="in" id="fi-fp" type="date" value="${esc(i.fechaPago||today())}"></div>
     <div class="f c6 pg"><label for="fi-forma">Forma de pago</label><select class="in" id="fi-forma">${FORMAS_PAGO.map(f=>`<option ${i.formaPago===f?'selected':''}>${f}</option>`).join('')}</select></div>
@@ -2584,19 +2650,21 @@ function ingresoModal(pre, id){
   </div><p class="err" id="fierr"></p></div>
   <footer>${id?`<button class="btn red" style="margin-right:auto" data-act="fin-ing-del" data-id="${esc(id)}">Eliminar</button>`:''}<button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="fin-ing-save" data-id="${esc(id||'')}">Guardar</button></footer></div>`);
   S.finPre = pre||null;
-  const box = $('#ingbox'), sync = () => { const t=$('#fi-tipo').value; box.querySelectorAll('.fac').forEach(e=>e.hidden = t!=='factura'); box.querySelectorAll('.pg').forEach(e=>e.hidden = !$('#fi-pag').checked);
-    $('#fi-fl').textContent = t==='factura'?'Fecha de emisión':'Fecha del servicio'; const n=+$('#fi-neto').value||0; $('#fi-bruto').textContent = clp(n + ($('#fi-afecto').checked?Math.round(n*0.19):0)); };
+  const box = $('#ingbox'), sync = () => { const d=$('#fi-doc').value; box.querySelectorAll('.fac').forEach(e=>e.hidden = d==='na' || (e.classList.contains('oc') && d!=='factura')); box.querySelectorAll('.pg').forEach(e=>e.hidden = !$('#fi-pag').checked);
+    $('#fi-nfl').textContent = d==='boleta'?'N° boleta':'N° factura'; $('#fi-fl').textContent = d==='factura'?'Fecha de emisión':'Fecha del servicio'; const n=+$('#fi-neto').value||0; $('#fi-bruto').textContent = clp(n + ($('#fi-afecto').checked?Math.round(n*0.19):0)); };
   box.addEventListener('input', sync); box.addEventListener('change', sync); sync();
 }
 async function ingresoSave(id){
   const err=$('#fierr'), v = k => $('#fi-'+k).value.trim();
-  const tipo=v('tipo'), neto=Math.round(+v('neto')||0);
+  const serv=$('#fi-serv').value, doc=v('doc'), neto=Math.round(+v('neto')||0);
+  const tipo = doc==='factura' ? 'factura' : serv==='auto' ? 'auto' : 'externo'; /* campo antiguo, se mantiene por compatibilidad */
+  if (!serv) { err.textContent='Elige el tipo de servicio.'; return; }
   if (!v('cli')) { err.textContent='Ingresa el cliente.'; return; }
   if (!(neto>0)) { err.textContent='Ingresa el monto neto.'; return; }
   const prev = id ? strip(S.finingresos.get(id)) : {creado:today(), ...(S.finPre?.origen?{origen:S.finPre.origen}:{})};
   const pagado = $('#fi-pag').checked;
-  const data = {...prev, tipo, fecha:v('fecha')||today(), cliente:v('cli'), detalle:v('det'), neto, afecto:$('#fi-afecto').checked, nFactura: tipo==='factura'?v('nf'):'', nOC: tipo==='factura'?v('oc'):'', pagado, fechaPago: pagado?(v('fp')||today()):'', formaPago: pagado?v('forma'):'', notas:v('notas')};
-  if (tipo==='factura' && data.nFactura && finIngs().some(x=>x.id!==id && x.tipo==='factura' && String(x.nFactura)===data.nFactura) && !S.finDupOk) { err.innerHTML='Ya existe una factura con ese número. <button class="btn sm" data-act="fin-dup-ok">Guardar igual</button>'; return; }
+  const data = {...prev, tipo, servicio:serv, documento:doc, fecha:v('fecha')||today(), cliente:v('cli'), detalle:v('det'), neto, afecto:$('#fi-afecto').checked, nFactura: doc!=='na'?v('nf'):'', nOC: doc==='factura'?v('oc'):'', pagado, fechaPago: pagado?(v('fp')||today()):'', formaPago: pagado?v('forma'):'', notas:v('notas')};
+  if (doc==='factura' && data.nFactura && finIngs().some(x=>x.id!==id && docOf(x)==='factura' && String(x.nFactura)===data.nFactura) && !S.finDupOk) { err.innerHTML='Ya existe una factura con ese número. <button class="btn sm" data-act="fin-dup-ok">Guardar igual</button>'; return; }
   S.finDupOk = false;
   try { busy(true); await Data.set('finingresos', id || uid('fi'), data); modal(''); toast(id?'Ingreso actualizado':'Ingreso registrado'); } catch(e){ err.textContent=writeErr(e); } finally { busy(false); }
 }
@@ -2668,7 +2736,7 @@ Object.assign(ACT, {
   'fin-meta-ok': async b => { const ym=b.dataset.ym, v=Math.round(+$('#mt-v').value||0), c=finCfg(); const metas={...(c.metas||{}), [ym]:v}; const data={...c, metas};
     if ($('#mt-def').checked) { data.metaDefault = v; Object.keys(metas).forEach(k=>{ if (k>ym) delete metas[k]; }); for (let m=ymAdd(ymOf(today()),-24); m<ym; m=ymAdd(m,1)) if (metas[m]==null) metas[m] = +(c.metaDefault ?? 12000000); }
     try { await Data.setFinCfg(data); modal(''); toast('Meta actualizada'); } catch(e){ $('#mterr').textContent=writeErr(e); } },
-  'fi-tipo': b => { S.finIngTipo=b.dataset.k; render(); }, 'fi-est': b => { S.finIngEst=b.dataset.k; render(); },
+  'fi-tipo': b => { S.finIngTipo=b.dataset.k; render(); }, 'fd-base': b => { S.finDiaBase=b.dataset.k; render(); }, 'fi-est': b => { S.finIngEst=b.dataset.k; render(); },
   'fin-ing-new': () => ingresoModal(null), 'fin-ing-edit': b => ingresoModal(null, b.dataset.id), 'fin-ing-save': b => ingresoSave(b.dataset.id||null),
   'fin-dup-ok': () => { S.finDupOk = true; ingresoSave($('[data-act="fin-ing-save"]').dataset.id||null); },
   'fin-ing-del': b => { if (b.dataset.confirm!=='1') { b.dataset.confirm='1'; b.textContent='¿Eliminar? Confirmar'; return; } Data.del('finingresos', b.dataset.id).then(()=>{ modal(''); toast('Ingreso eliminado'); }).catch(e=>$('#fierr').textContent=writeErr(e)); },
