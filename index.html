@@ -61,6 +61,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .areas .soon{font-size:10px;letter-spacing:.08em;opacity:.7;margin-left:4px}
 
 /* sub nav */
+.planner-box{margin:14px 0 18px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.planner-frame{display:block;width:100%;height:calc(100svh - 190px);min-height:560px;border:0}
 .subnav{display:flex;gap:6px;padding-block:14px 4px;overflow-x:auto;scrollbar-width:none}
 .subnav button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 15px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap;color:var(--muted)}
 .subnav button[aria-current="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -740,22 +742,22 @@ function render(){
   const nAg = S.ready ? agendaPendientes().length : 0;
   const nFin = S.ready && S.isOwner ? finIngs().filter(vencida).length : 0;
   const nRh = rhPendientes();
-  $('#areas').innerHTML = (S.isOwner || S.demo ? AREAS : AREAS.filter(a=>a[0]==='auto'||a[0]==='inf')).map(([k,l])=>`<button data-act="area" data-k="${k}" aria-current="${S.area===k}">${l}${k==='admin'&&(nAg+nFin+nRh)?`<span class="dot">${nAg+nFin+nRh}</span>`:''}</button>`).join('');
+  $('#areas').innerHTML = (S.isOwner || S.demo ? AREAS : AREAS.filter(a=>a[0]==='auto'||a[0]==='inf')).map(([k,l])=>`<button data-act="area" data-k="${k}" aria-current="${S.area===k}">${l}${k==='admin'&&(nFin+nRh)?`<span class="dot">${nFin+nRh}</span>`:''}${k==='pmp'&&nAg?`<span class="dot">${nAg}</span>`:''}</button>`).join('');
   $('#who').innerHTML = S.demo ? 'Modo demostración' : S.nombre ? `<span class="nm">${esc(S.nombre)}</span><button type="button" data-act="cuenta">Cuenta</button>` : '';
   const ae = document.activeElement, aid = ae && ae.id, sel = ae && ae.selectionStart;
   const v = $('#view');
   if (!S.ready) { v.innerHTML = `<p class="muted" style="padding-top:24px">Conectando con la base de datos…</p>`; return; }
   const r = S.route;
   const tabs = S.area==='inf' ? [...INF_SUBS]
-    : S.area==='pmp' ? [['pmp','Programa'],['pmp-contratos','Contratos'],['pmp-inst','Instalaciones']]
+    : S.area==='pmp' ? [['agenda','Agenda'+(nAg?` <span class="dot">${nAg}</span>`:'')],['pmp','Programa'],['pmp-contratos','Contratos'],['pmp-inst','Instalaciones']]
     : S.area==='admin'
-    ? [['agenda','Agenda'+(nAg?` <span class="dot">${nAg}</span>`:'')],['cotizaciones','Cotizaciones'],['cot-catalogo','Servicios y precios'],...(S.isOwner?[['fin','Extintor'+(nFin?` <span class="dot">${nFin}</span>`:'')]]:[]),...(S.isOwner?[['rrhh','RRHH'+(nRh?` <span class="dot">${nRh}</span>`:'')]]:[])]
+    ? [['planner','Planner'],['cotizaciones','Cotizaciones'],['cot-catalogo','Servicios y precios'],...(S.isOwner?[['fin','Extintor'+(nFin?` <span class="dot">${nFin}</span>`:'')]]:[]),...(S.isOwner?[['rrhh','RRHH'+(nRh?` <span class="dot">${nRh}</span>`:'')]]:[])]
     : [['inicio','Inicio'],['clientes','Clientes'],['trabajos','Trabajos'],['catalogo','Catálogo de servicios']];
   if (S.canEdit) tabs.push(['ajustes','Ajustes']);
   const cur = tabOf(r.name);
   let html = (S.demo ? `<div class="banner">Modo demostración: la base de datos compartida no está disponible en esta vista. Puedes probar todo, pero nada se guarda.</div>` : '')
     + `<nav class="subnav" aria-label="${({admin:'Administración',pmp:'PMP AC',inf:'Informes'})[S.area]||'Automotriz'}">${tabs.map(([k,l])=>`<button data-act="nav" data-k="${k}" aria-current="${cur===k}">${l}</button>`).join('')}</nav>`;
-  const V = Views[r.name] || ({admin:Views.cotizaciones, pmp:Views.pmp, inf:Views['inf-inst']})[S.area] || Views.inicio;
+  const V = Views[r.name] || ({admin:Views.cotizaciones, pmp:Views.agenda, inf:Views['inf-inst']})[S.area] || Views.inicio;
   html += V(r);
   v.innerHTML = html;
   if (Views[r.name+'_after']) Views[r.name+'_after'](r);
@@ -770,7 +772,7 @@ function switchArea(a){
   if (!S.isOwner && !S.demo && a!=='auto' && a!=='inf') return;
   S.lastRoute[S.area] = S.route; S.area = a;
   const last = S.lastRoute[a];
-  S.route = last && !/nuev|editar|ajustes/.test(last.name) ? last : {name: ({admin:'cotizaciones', pmp:'pmp', inf:'inf-inst'})[a] || 'inicio'};
+  S.route = last && !/nuev|editar|ajustes/.test(last.name) ? last : {name: ({admin:'cotizaciones', pmp:'agenda', inf:'inf-inst'})[a] || 'inicio'};
   $('#savebar').innerHTML=''; render(); window.scrollTo(0,0);
 }
 function soonView(){
@@ -2067,6 +2069,9 @@ const PMP_EST = {atrasada:['Atrasada','st-rechazada'], proxima:['Próximos 30 d�
 const pmpPill = p => { const [l,c] = PMP_EST[pmpEstado(p)]; return `<span class="pill ${c}">${l}</span>`; };
 const visitas = p => (+p.visitasPrevias||0) + (p.historial||[]).length;
 
+/* ---------- Planner: prototipo en desarrollo (planner.html, datos solo en este navegador) ---------- */
+Views.planner = () => `<div class="planner-box"><iframe src="./planner.html" title="Planner de servicios" class="planner-frame"></iframe></div>`;
+
 /* ---------- unified agenda ---------- */
 function agendaItems(){
   const out = [];
@@ -2094,12 +2099,12 @@ Views.agenda = () => {
   const later = rest.filter(x=>x.fecha.slice(0,7) > hasta);
   const n = k => k==='todo' ? all.length : all.filter(x=>x.kind===k).length;
   const sect = (t, arr, extra='') => arr.length ? `<div class="secthead"><h2>${t}</h2><span class="muted small">${arr.length} ${extra}</span></div><div class="list">${arr.map(agItem).join('')}</div>` : '';
-  return `<div class="head"><div><h1>Agenda</h1><p>Mantenciones del programa PMP, visitas de contratos y mantención anual de equipos instalados.</p></div><div class="row"><button class="btn" data-act="area" data-k="pmp">Ver programa PMP</button></div></div>
+  return `<div class="head"><div><h1>Agenda</h1><p>Mantenciones del programa PMP, visitas de contratos y mantención anual de equipos instalados.</p></div><div class="row"><button class="btn" data-act="nav" data-k="pmp">Ver programa PMP</button></div></div>
   <div class="chips" style="margin-bottom:6px">${[['todo','Todo'],['pmp','PMP'],['contrato','Contratos'],['inst','Instalaciones']].map(([k,l])=>`<button class="chip" data-act="fag" data-k="${k}" aria-pressed="${f===k}">${l}<span class="n">${n(k)}</span></button>`).join('')}</div>
   ${sect('Atrasadas', atras, 'por regularizar')}
   ${meses.map(m=>sect(mesLabel(m)+(m===mes?' · este mes':''), rest.filter(x=>x.fecha.slice(0,7)===m))).join('')}
-  ${later.length?`<p class="muted small" style="margin-top:18px">${later.length} mantención${later.length>1?'es':''} más adelante de ${mesLabel(hasta)}. Revísalas en PMP AC.</p>`:''}
-  ${!items.length?`<div class="empty" style="margin-top:16px">Nada en la agenda. Registra programas en PMP AC o instalaciones desde una cotización aceptada.</div>`:''}`;
+  ${later.length?`<p class="muted small" style="margin-top:18px">${later.length} mantención${later.length>1?'es':''} más adelante de ${mesLabel(hasta)}. Revísalas en Programa.</p>`:''}
+  ${!items.length?`<div class="empty" style="margin-top:16px">Nada en la agenda. Registra programas en Programa o Contratos, o instalaciones desde una cotización aceptada.</div>`:''}`;
 };
 function agItem(x){
   const d = daysTo(x.fecha), late = x.fecha < today() && x.estado!=='agendado';
