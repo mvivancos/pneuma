@@ -421,7 +421,7 @@ function openEd(id,fecha){
   $('#e_del').style.display=$('#e_dup').style.display=cur?'':'none';$('#e_del').classList.remove('arm');$('#e_del').textContent='Eliminar';
   pintaWeb();$('#ovl').classList.add('on');setTimeout(()=>$(cur?'#e_ctxt':'#e_cli').focus(),30);
 }
-function pintaWeb(){const w=!!draft.web;$('#e_web').hidden=!w;$('#e_web').textContent=WEBMSG;$('#e_fecha').disabled=$('#e_hora').disabled=w;$('#e_est [data-st=cancelado]').disabled=w&&draft.estado!=='cancelado';if(w&&draft.estado!=='cancelado')$('#e_del').style.display='none';document.querySelectorAll('#e_est button').forEach(b=>{if(w&&draft.estado==='cancelado')b.disabled=true;else if(b.dataset.st!=='cancelado')b.disabled=false})}
+function pintaWeb(){const w=!!draft.web;$('#e_web').hidden=!w;$('#e_web').textContent=WEBMSG+' Elimina la ficha solo si ya eliminaste la cita en Amelia.';$('#e_fecha').disabled=$('#e_hora').disabled=w;$('#e_est [data-st=cancelado]').disabled=w&&draft.estado!=='cancelado';document.querySelectorAll('#e_est button').forEach(b=>{if(w&&draft.estado==='cancelado')b.disabled=true;else if(b.dataset.st!=='cancelado')b.disabled=false})}
 const closeEd=()=>{$('#ovl').classList.remove('on');cur=draft=null};
 function readForm(){
   Object.assign(draft,{tipo:$('#e_tipo').value,fecha:$('#e_fecha').value,hora:$('#e_hora').value,cliente:$('#e_cli').value.trim(),direccion:$('#e_dir').value.trim(),valor:Math.max(0,Math.round(+$('#e_val').value||0))});
