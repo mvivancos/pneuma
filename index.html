@@ -564,6 +564,7 @@ const Auth = {
     err.textContent = error ? 'No se pudo enviar el correo: ' + error.message : 'Si el correo está autorizado, te llegará un enlace para crear tu contraseña. Ábrelo en este mismo dispositivo.';
   },
   async logout(){
+    try { await Promise.race([Avisos.baja(), new Promise(r => setTimeout(r, 4000))]); } catch {}
     try { await sb.auth.signOut(); } catch {}
     await Auth.saveToken(null);
     try { await caches.delete('pneuma-fotos'); } catch {}
@@ -605,6 +606,7 @@ const Data = {
     render();
     try { await Data.loadAll(); } catch(e) { console.warn(e); toast('No se pudieron cargar los datos. Revisa tu conexión.'); return; }
     Data.subscribe();
+    Avisos.revisar();
     if (Auth.tipo === 'invite' || Auth.tipo === 'recovery') { history.replaceState(null, '', location.pathname); passModal(true); }
   },
   async loadAll(){
@@ -2127,7 +2129,7 @@ window.PlannerAPI = {
     applyDoc('planner', id, data); onData();
   }
 };
-Views.planner = () => `<div class="planner-box"><iframe src="./planner.html" title="Planner de servicios" class="planner-frame"></iframe></div>`;
+Views.planner = () => `<div id="avisos">${Avisos.html()}</div><div class="planner-box"><iframe src="./planner.html" title="Planner de servicios" class="planner-frame"></iframe></div>`;
 
 /* ---------- unified agenda ---------- */
 function agendaItems(){
@@ -2806,10 +2808,65 @@ function DemoFin(){
   S.finconfig = {metaDefault:12000000, metas:{}};
 }
 
+/* Avisos al teléfono (Web Push): reserva web nueva, cambiada o anulada.
+   Cada dispositivo se activa una vez; el servidor los envía desde la función amelia-planner. */
+const Avisos = {
+  estado: '', /* '' sin revisar · no (no compatible) · bloqueado · off · on */
+  html(){
+    let oculto = false; try { oculto = !!localStorage.getItem('pneuma-avisos-no'); } catch {}
+    if (Avisos.estado !== 'off' || oculto) return '';
+    return `<div class="banner" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span style="flex:1 1 220px">Recibe un aviso en este dispositivo cuando entre, cambie o se anule una reserva web.</span><button class="btn" data-act="av-no">Ahora no</button><button class="btn pri" data-act="av-on">Activar avisos</button></div>`;
+  },
+  cuenta(){
+    const t = {on:'Activados en este dispositivo.', off:'Desactivados en este dispositivo.', bloqueado:'Bloqueados. Permite las notificaciones de Pneuma en los ajustes del navegador o del teléfono y vuelve a abrir la app.', no:'Este navegador no los admite.'}[Avisos.estado] || 'Revisando…';
+    return `<p style="margin:0 0 8px"><b>Avisos de reservas web</b><br><span class="small muted">${t}</span></p>`
+      + (Avisos.estado==='on' ? '<div class="row"><button class="btn sm" data-act="av-test">Enviar prueba</button><button class="btn sm" data-act="av-off">Desactivar</button></div>' : Avisos.estado==='off' ? '<button class="btn sm pri" data-act="av-on">Activar avisos</button>' : '');
+  },
+  pinta(e){ if (e) Avisos.estado = e; const a = $('#avisos'), c = $('#cta-avisos'); if (a) a.innerHTML = Avisos.html(); if (c) c.innerHTML = Avisos.cuenta(); },
+  async fn(body){ const { data, error } = await sb.functions.invoke('avisos', { body }); if (error) throw error; return data; },
+  async sub(){ return (await navigator.serviceWorker.ready).pushManager.getSubscription(); },
+  async alta(s){
+    const k = s.toJSON().keys, { error } = await sb.rpc('push_alta', { p_endpoint:s.endpoint, p_p256dh:k.p256dh, p_auth:k.auth });
+    if (error) throw error;
+  },
+  async revisar(){
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { Avisos.pinta('no'); return; }
+    if (Notification.permission === 'denied') { Avisos.pinta('bloqueado'); return; }
+    try { const s = Notification.permission === 'granted' && await Avisos.sub(); if (s) await Avisos.alta(s); Avisos.pinta(s ? 'on' : 'off'); }
+    catch(e) { console.warn('avisos', e); Avisos.pinta('off'); }
+  },
+  async activar(){
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { Avisos.pinta(p === 'denied' ? 'bloqueado' : 'off'); toast('No se dio permiso para los avisos.'); return; }
+    try {
+      let s = await Avisos.sub();
+      if (!s) {
+        const { clave } = await Avisos.fn({ accion:'clave' });
+        const b = atob(clave.replaceAll('-', '+').replaceAll('_', '/'));
+        s = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:Uint8Array.from(b, c => c.charCodeAt(0)) });
+      }
+      await Avisos.alta(s); Avisos.pinta('on'); toast('Avisos activados. Te llegará uno de prueba.');
+      await Avisos.probar(true);
+    } catch(e) { console.warn('avisos', e); toast('No se pudieron activar los avisos. Intenta de nuevo.'); }
+  },
+  async probar(callado){
+    try { const r = await Avisos.fn({ accion:'prueba' }); if (!r.enviados) toast('No se pudo enviar la prueba.'); else if (!callado) toast('Prueba enviada'); }
+    catch { toast('No se pudo enviar la prueba.'); }
+  },
+  async baja(){
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    const s = await Avisos.sub(); if (!s) return;
+    try { await sb.rpc('push_baja', { p_endpoint:s.endpoint }); } finally { await s.unsubscribe(); }
+  }
+};
 Object.assign(ACT, {
+  'av-on': () => Avisos.activar(),
+  'av-off': async () => { try { await Avisos.baja(); try { localStorage.setItem('pneuma-avisos-no', '1'); } catch {} Avisos.pinta('off'); toast('Avisos desactivados'); } catch { toast('No se pudo desactivar. Intenta de nuevo.'); } },
+  'av-test': () => Avisos.probar(),
+  'av-no': () => { try { localStorage.setItem('pneuma-avisos-no', '1'); } catch {} $('#avisos').innerHTML = ''; toast('Puedes activarlos después en Cuenta.'); },
   'lg-olvido': () => Auth.olvido(),
-  'cuenta': () => modal(`<div class="dlg" style="width:min(420px,100%)"><header><h2>${esc(S.nombre)}</h2><p class="muted small" style="margin:0">${esc(S.email)} · ${S.isOwner?'Acceso total':'Acceso Automotriz e Informes'}</p></header>
-    <div class="body"><p class="small muted" style="margin:0">Para instalar la app en el teléfono: abre el menú del navegador y elige "Agregar a pantalla de inicio" o "Instalar app".</p></div>
+  'cuenta': () => modal(`<div class="dlg" style="width:min(420px,100%)"><header><h2>${esc(S.nombre)}</h2><p class="muted small" style="margin:0">${esc(S.email)} · ${S.isOwner?'Acceso total':'Acceso Inicio, Automotriz e Informes'}</p></header>
+    <div class="body"><p class="small muted" style="margin:0">Para instalar la app en el teléfono: abre el menú del navegador y elige "Agregar a pantalla de inicio" o "Instalar app".</p><div id="cta-avisos" style="margin-top:14px">${Avisos.cuenta()}</div></div>
     <footer><button class="btn red" style="margin-right:auto" data-act="logout">Cerrar sesión</button><button class="btn" data-act="pw-modal">Cambiar contraseña</button><button class="btn pri" data-act="close">Listo</button></footer></div>`),
   'pw-modal': () => passModal(false),
   'pw-save': async () => {

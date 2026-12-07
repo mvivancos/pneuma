@@ -1,5 +1,5 @@
 /* Pneuma service worker: app shell cache, CDN libraries cache and private photos at ./_blob/<name>. */
-const VERSION = 'pneuma-v7';
+const VERSION = 'pneuma-v8';
 const SB_URL = 'https://blaxggluwkppowdsjmhi.supabase.co';
 const SB_KEY = 'sb_publishable_mqfeERxVZCWzzJ6Vclnp6w_jVVOauXR';
 const SHELL = ['./', './index.html', './planner.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
@@ -64,4 +64,19 @@ self.addEventListener('fetch', e => {
   }
   if (LIBS.test(req.url)) { e.respondWith(lib(req)); return; }
   if (url.origin === scope.origin) e.respondWith(shell(req));
+});
+
+/* Avisos de reservas web */
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Pneuma', {
+    body: d.texto || 'Hay novedades en el Planner.', tag: d.tag || 'pneuma', renotify: true, icon: './icons/icon-192.png', badge: './icons/icon-192.png', lang: 'es-CL'
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const c = (await self.clients.matchAll({ type: 'window' })).find(w => w.url.startsWith(self.registration.scope) && !w.url.includes('planner.html'));
+    return c ? c.focus() : self.clients.openWindow('./');
+  })());
 });

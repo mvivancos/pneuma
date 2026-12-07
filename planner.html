@@ -155,9 +155,6 @@ textarea.js{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;mar
 body:not(.adm) .soloadm{display:none!important}
 body:not(.adm) .chip{cursor:pointer}
 .st.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.aviso{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-top:14px;padding-bottom:14px;background:color-mix(in srgb,var(--acc) 12%,var(--bg));border-bottom:1px solid var(--line)}
-.aviso[hidden]{display:none}
-.aviso p{margin:0;flex:1 1 300px;font-size:15px}
 .off{padding:60px 20px;text-align:center}
 .off a{color:var(--cobt);font-weight:600}
 </style>
@@ -175,7 +172,6 @@ body:not(.adm) .chip{cursor:pointer}
   </div>
   <div class="figs" id="figs"></div>
 </header>
-<div class="aviso band" id="aviso" hidden><p id="avtxt"></p><button class="bt" id="avno">Ahora no</button><button class="bt pri" id="avsi">Subir al Planner</button></div>
 <div class="bar band" role="search">
   <div class="seg" id="vista"><button data-v="mes" aria-pressed="true">Mes</button><button data-v="lista" aria-pressed="false">Lista</button></div>
   <select id="ftec" aria-label="Filtrar por colaborador"></select>
@@ -250,20 +246,12 @@ const TIPOS=[{k:'Automotriz',c:'#e11d48'},{k:'Instalación',c:'#1240e0'},{k:'Man
 const TIPO_ANT={'Mantención':'Mantenimiento','Visita técnica':'Visita Técnica','Reparación':'Otro'};
 /* Equipo de PNEUMA TERMIK (se puede asignar más de uno por actividad) */
 const EQUIPO=['Maximiliano Vivanco','Eric Carrasco','Jaime Urrutia','Joel Jara','Cristian Rey'];
-/* Fichas que la versión anterior cargaba en cada navegador: sirven para saber si alguien las modificó al subirlas */
-const IMPORT=[
-  {id:'i261201a',fecha:'2026-12-01',hora:'11:00',tipo:'Instalación',cliente:'Sra. Eugenia',direccion:'Pje. 5 casa 42, Talcahuano',tecnicos:['Cristian Rey','Joel Jara']},
-  {id:'i261201b',fecha:'2026-12-01',hora:'17:00',tipo:'Visita Técnica',cliente:'Cliente',direccion:'Av. Los Carrera 41, Concepción',tecnicos:['Maximiliano Vivanco']},
-  {id:'i261202a',fecha:'2026-12-02',hora:'08:30',tipo:'Mantenimiento',cliente:'Saville Row',direccion:'Mall Plaza Trébol',tecnicos:['Maximiliano Vivanco']},
-  {id:'i261202b',fecha:'2026-12-02',hora:'10:30',tipo:'Instalación',cliente:'VOLTA',direccion:'',tecnicos:['Cristian Rey']},
-  {id:'i261203a',fecha:'2026-12-03',hora:'10:00',tipo:'Instalación',cliente:'Don Mauricio',direccion:'',tecnicos:['Cristian Rey']}];
 const COL=Object.fromEntries(TIPOS.map(t=>[t.k,t.c]));
 const EST={agendado:'Agendado',realizado:'Realizado',cancelado:'Cancelado'};
 const FER={'01-01':'Año Nuevo','05-01':'Día del Trabajo','05-21':'Glorias Navales','07-16':'Virgen del Carmen','08-15':'Asunción','09-18':'Fiestas Patrias','09-19':'Glorias del Ejército','11-01':'Todos los Santos','12-08':'Inmaculada Concepción','12-25':'Navidad'};
 /* Feriados que cambian de fecha: agregar cada año aquí y en Amelia (días libres de la empresa) */
 const FERM={'2027-03-26':'Viernes Santo','2027-03-27':'Sábado Santo','2027-06-21':'Pueblos Indígenas','2027-06-28':'San Pedro y San Pablo','2027-09-17':'Fiestas Patrias','2027-10-11':'Encuentro de Dos Mundos','2027-10-31':'Iglesias Evangélicas','2028-04-14':'Viernes Santo','2028-04-15':'Sábado Santo','2028-06-20':'Pueblos Indígenas','2028-06-26':'San Pedro y San Pablo','2028-10-09':'Encuentro de Dos Mundos','2028-10-27':'Iglesias Evangélicas'};
 const feriado=k=>FER[k.slice(5)]||FERM[k];
-const KEY='pneuma-planner-v2',SUBIDO='pneuma-planner-subido';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -277,7 +265,6 @@ const fdia=k=>{const t=pd(k).toLocaleDateString('es-CL',{weekday:'long',day:'num
 const fts=t=>new Date(t).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 
 const normal=i=>{i={direccion:'',valor:0,...i};if(!Array.isArray(i.tecnicos))i.tecnicos=i.tecnico?[i.tecnico]:[];delete i.tecnico;if(TIPO_ANT[i.tipo])i.tipo=TIPO_ANT[i.tipo];if(!Array.isArray(i.comentarios))i.comentarios=[];if(!EST[i.estado])i.estado='agendado';i.fecha=i.fecha||TODAY;i.hora=i.hora||'09:00';i.cliente=i.cliente||'';return i};
-const firma=i=>JSON.stringify([i.fecha,i.hora,i.tipo,i.cliente,i.direccion,i.tecnicos,+i.valor||0,i.estado,i.comentarios.map(c=>[c.t,c.txt])]);
 const clon=o=>JSON.parse(JSON.stringify(o));
 let items=API.lista().map(normal);
 const S={y:now.getFullYear(),m:now.getMonth(),sel:TODAY,view:'mes',f:{tec:'',tipo:'',est:'',q:''}};
@@ -509,26 +496,7 @@ $('#fq').oninput=e=>{S.f.q=e.target.value.trim().toLowerCase();render()};
 $('#cjson').onclick=async()=>{const j=JSON.stringify(sorted(items),null,2),box=$('#jsbox');box.value=j;
   try{await navigator.clipboard.writeText(j);toast('Datos copiados al portapapeles')}catch(err){box.style.display='block';box.select();toast('Selecciona y copia el texto mostrado')}};
 
-/* Fichas que quedaron guardadas solo en este dispositivo (versión anterior). No se borran de aquí: quedan como respaldo. */
-function porSubir(){
-  let l=[];try{if(localStorage.getItem(SUBIDO))return [];l=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
-  if(!Array.isArray(l))return [];
-  return l.filter(i=>i&&i.id).map(normal).flatMap(i=>{
-    const s=items.find(x=>x.id===i.id),b=IMPORT.find(x=>x.id===i.id),base=b&&firma(normal(b));
-    if(!s)return [i];
-    if(firma(s)===firma(i)||firma(i)===base)return [];
-    return [firma(s)===base?i:{...i,id:uid()}]; /* si ambas fueron modificadas, se conservan las dos */
-  });
-}
-function aviso(){
-  const n=ADM?porSubir().length:0;$('#aviso').hidden=!n;
-  $('#avtxt').textContent=n===1?'Hay 1 actividad guardada solo en este dispositivo. Súbela para que la vea todo el equipo.':`Hay ${n} actividades guardadas solo en este dispositivo. Súbelas para que las vea todo el equipo.`;
-}
-$('#avno').onclick=()=>{$('#aviso').hidden=true};
-$('#avsi').onclick=async()=>{const l=porSubir();if(!l.length){aviso();return}
-  if(await guardar(()=>API.guardar(l),l.length===1?'1 actividad subida':l.length+' actividades subidas')){if(!API.demo)try{localStorage.setItem(SUBIDO,new Date().toISOString())}catch(e){}$('#aviso').hidden=true}};
-
-fillFilters();render();aviso();
+fillFilters();render();
 }
 </script>
 </body>
