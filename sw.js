@@ -1,5 +1,5 @@
 /* Pneuma service worker: app shell cache, CDN libraries cache and private photos at ./_blob/<name>. */
-const VERSION = 'pneuma-v5';
+const VERSION = 'pneuma-v6';
 const SB_URL = 'https://blaxggluwkppowdsjmhi.supabase.co';
 const SB_KEY = 'sb_publishable_mqfeERxVZCWzzJ6Vclnp6w_jVVOauXR';
 const SHELL = ['./', './index.html', './planner.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];

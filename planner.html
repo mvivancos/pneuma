@@ -94,6 +94,7 @@ h1{font-size:clamp(32px,4.6vw,48px);font-weight:700}
 .st button[aria-pressed=true][data-st=cancelado]{background:#7a8296;color:#fff}
 .cf{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;color:var(--mut);gap:8px}
 .lk{background:none;border:0;color:var(--cobt);font-weight:600;min-height:36px;padding:0 4px}
+.webt{font-size:12.5px;font-weight:700;color:var(--cobt)}
 .last{font-size:13.5px;background:var(--zone);border-radius:8px;padding:6px 9px;margin:0}
 .empty{color:var(--mut);text-align:center;padding:26px 10px;font-size:15px}
 .list{display:grid;gap:22px}
@@ -199,6 +200,7 @@ body:not(.adm) .chip{cursor:pointer}
   <form class="dlg" id="frm" novalidate>
     <div class="dh"><h2 id="dt">Nueva actividad</h2><button type="button" id="xx" aria-label="Cerrar">×</button></div>
     <div class="db">
+      <p class="note w" id="e_web" style="grid-column:1/-1;margin:0" hidden></p>
       <label class="fl">Tipo de actividad<select id="e_tipo"></select></label>
       <div class="fl">Estado<div class="st" id="e_est"><button type="button" data-st="agendado">Agendado</button><button type="button" data-st="realizado">Realizado</button><button type="button" data-st="cancelado">Cancelado</button></div></div>
       <label class="fl">Fecha<input type="date" id="e_fecha" required></label>
@@ -277,8 +279,9 @@ let items=API.lista().map(normal);
 const S={y:now.getFullYear(),m:now.getMonth(),sel:TODAY,view:'mes',f:{tec:'',tipo:'',est:'',q:''}};
 
 const inMonth=i=>i.fecha.startsWith(`${S.y}-${pad(S.m+1)}`);
+const webTxt=i=>i.web?Object.values(i.web):[];
 const match=i=>(!S.f.tec||i.tecnicos.includes(S.f.tec))&&(!S.f.tipo||i.tipo===S.f.tipo)&&(!S.f.est||i.estado===S.f.est)&&
-  (!S.f.q||[i.cliente,i.direccion,...i.tecnicos,...i.comentarios.map(c=>c.txt)].join(' ').toLowerCase().includes(S.f.q));
+  (!S.f.q||[i.cliente,i.direccion,...webTxt(i),...i.tecnicos,...i.comentarios.map(c=>c.txt)].join(' ').toLowerCase().includes(S.f.q));
 const sorted=a=>a.slice().sort((p,q)=>(p.fecha+p.hora).localeCompare(q.fecha+q.hora));
 const monthItems=()=>sorted(items.filter(i=>inMonth(i)&&match(i)));
 
@@ -319,13 +322,16 @@ function renderCal(L){
   document.querySelectorAll('.wk .s').forEach((s,i)=>s.textContent='LMMJVSD'[i]);
 }
 
+/* Reservas de la página web (ficha con i.web): fecha, hora y anulación se manejan en Amelia */
+const WEBMSG='Es una reserva web: el cambio de fecha, hora o anulación se hace en Amelia y se refleja aquí solo.';
+const webKv=w=>[['Servicio',w.servicio],['Vehículo',[w.vehiculo,w.anio].filter(Boolean).join(' · ')],['Patente',w.patente],['Problema',w.problema]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')+(w.telefono?`<dt>Teléfono</dt><dd><a href="tel:${esc(String(w.telefono).replace(/[^+d]/g,''))}" style="color:var(--cobt)">${esc(w.telefono)}</a></dd>`:'');
 function cardH(i,noTime){
   const n=i.comentarios.length,last=i.comentarios[n-1];
   return `<article class="card ${i.estado}" style="--c:${COL[i.tipo]||'#888'}">
   <div class="ch"><span class="tag">${esc(i.tipo)}</span>${noTime?'':`<span class="hr">${esc(i.hora)}</span>`}</div>
-  <h4>${esc(i.cliente)}</h4>
+  <h4>${esc(i.cliente)}</h4>${i.web?'<span class="webt">Reserva web</span>':''}
   ${i.direccion?`<p class="addr"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.direccion)}" target="_blank" rel="noopener">${esc(i.direccion)}</a></p>`:''}
-  <dl class="kv"><dt>Equipo</dt><dd>${esc(i.tecnicos.join(', ')||'Sin asignar')}</dd>${ADM?`<dt>Valor</dt><dd class="money">${+i.valor?clp.format(i.valor):'Sin costo'}</dd>`:''}</dl>
+  <dl class="kv">${i.web?webKv(i.web):''}<dt>Equipo</dt><dd>${esc(i.tecnicos.join(', ')||'Sin asignar')}</dd>${ADM?`<dt>Valor</dt><dd class="money">${+i.valor?clp.format(i.valor):'Sin costo'}</dd>`:''}</dl>
   ${last?`<p class="last">${last.por?`<b>${esc(last.por)}:</b> `:''}${esc(last.txt)}</p>`:''}
   ${!ADM&&i.estado==='cancelado'?'<b>Cancelado</b>':`<div class="st${ADM?'':' two'}" role="group" aria-label="Estado">${Object.keys(EST).filter(s=>ADM||s!=='cancelado').map(s=>`<button type="button" data-st="${s}" data-id="${esc(i.id)}" aria-pressed="${i.estado===s}">${EST[s]}</button>`).join('')}</div>`}
   <div class="cf"><span>${n?n+(n>1?' comentarios':' comentario'):'Sin comentarios'}</span><button type="button" class="lk" data-ed="${esc(i.id)}">${ADM?'Editar y comentar':'Ver y comentar'}</button></div></article>`;
@@ -392,7 +398,7 @@ const cmH=c=>`<time>${esc(fts(c.t))}${c.por?' · '+esc(c.por):''}</time><p>${esc
 function pintaTc(){
   const i=items.find(x=>x.id===tc);if(!i){closeTc();toast('La actividad fue eliminada');return}
   $('#tct').textContent=i.cliente;
-  $('#tci').innerHTML=`<b>${esc(i.tipo)} · ${EST[i.estado]}</b><span>${esc(fdia(i.fecha))}, ${esc(i.hora)}</span>${i.direccion?`<span>${esc(i.direccion)}</span>`:''}<span>Equipo: ${esc(i.tecnicos.join(', ')||'Sin asignar')}</span>`;
+  $('#tci').innerHTML=`<b>${esc(i.tipo)} · ${EST[i.estado]}</b><span>${esc(fdia(i.fecha))}, ${esc(i.hora)}</span>${i.direccion?`<span>${esc(i.direccion)}</span>`:''}<span>Equipo: ${esc(i.tecnicos.join(', ')||'Sin asignar')}</span>${i.web?`<dl class="kv">${webKv(i.web)}</dl>`:''}`;
   $('#tcm').innerHTML=i.comentarios.map(c=>`<div class="cmi">${cmH(c)}</div>`).join('')||'<p class="note" style="margin:0">Aún no hay comentarios.</p>';
 }
 function openTc(id){tc=id;$('#tctxt').value='';$('#tcl').classList.add('on');pintaTc()}
@@ -418,8 +424,9 @@ function openEd(id,fecha){
   $('#e_tipo').value=draft.tipo;$('#e_fecha').value=draft.fecha;$('#e_hora').value=draft.hora;$('#e_cli').value=draft.cliente;$('#e_dir').value=draft.direccion;
   $('#e_tecx').value='';renderTeam();$('#e_val').value=draft.valor||'';$('#e_ctxt').value='';setEst(draft.estado);renderCm();
   $('#e_del').style.display=$('#e_dup').style.display=cur?'':'none';$('#e_del').classList.remove('arm');$('#e_del').textContent='Eliminar';
-  $('#ovl').classList.add('on');setTimeout(()=>$(cur?'#e_ctxt':'#e_cli').focus(),30);
+  pintaWeb();$('#ovl').classList.add('on');setTimeout(()=>$(cur?'#e_ctxt':'#e_cli').focus(),30);
 }
+function pintaWeb(){const w=!!draft.web;$('#e_web').hidden=!w;$('#e_web').textContent=WEBMSG;$('#e_fecha').disabled=$('#e_hora').disabled=w;$('#e_est [data-st=cancelado]').disabled=w&&draft.estado!=='cancelado';if(w&&draft.estado!=='cancelado')$('#e_del').style.display='none';document.querySelectorAll('#e_est button').forEach(b=>{if(w&&draft.estado==='cancelado')b.disabled=true;else if(b.dataset.st!=='cancelado')b.disabled=false})}
 const closeEd=()=>{$('#ovl').classList.remove('on');cur=draft=null};
 function readForm(){
   Object.assign(draft,{tipo:$('#e_tipo').value,fecha:$('#e_fecha').value,hora:$('#e_hora').value,cliente:$('#e_cli').value.trim(),direccion:$('#e_dir').value.trim(),valor:Math.max(0,Math.round(+$('#e_val').value||0))});
@@ -441,7 +448,7 @@ $('#frm').onsubmit=async e=>{e.preventDefault();if(ocupado)return;readForm();
 $('#e_cli').oninput=()=>$('#e_cli').setCustomValidity('');
 $('#e_del').onclick=async()=>{const b=$('#e_del');if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='¿Eliminar? Confirmar';return}
   const a=clon(items.find(i=>i.id===cur.id)||cur);if(await guardar(()=>API.borrar(a.id),'Actividad eliminada',()=>API.guardar([a])))closeEd()};
-$('#e_dup').onclick=()=>{readForm();const c=JSON.parse(JSON.stringify(draft));c.id=uid();c.estado='agendado';c.comentarios=[];cur=null;draft=c;
+$('#e_dup').onclick=()=>{readForm();const c=JSON.parse(JSON.stringify(draft));c.id=uid();c.estado='agendado';c.comentarios=[];delete c.web;cur=null;draft=c;pintaWeb();
   $('#dt').textContent='Duplicar actividad';setEst('agendado');renderCm();$('#e_del').style.display=$('#e_dup').style.display='none';$('#e_fecha').focus()};
 $('#xx').onclick=$('#e_can').onclick=closeEd;
 $('#ovl').onclick=e=>{if(e.target.id==='ovl')closeEd()};
@@ -450,7 +457,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ovl').classList
 /* interacción general */
 document.addEventListener('click',e=>{
   const st=e.target.closest('.card .st button');
-  if(st){const it=items.find(i=>i.id===st.dataset.id);const n=st.dataset.st,o=it&&it.estado;if(it&&o!==n)guardar(()=>API.estado(it.id,n),`${it.cliente}: ${EST[n].toLowerCase()}`,()=>API.estado(it.id,o));return}
+  if(st){const it=items.find(i=>i.id===st.dataset.id);const n=st.dataset.st,o=it&&it.estado;if(it&&it.web&&ADM&&(n==='cancelado'||o==='cancelado')&&o!==n){toast(WEBMSG);return}if(it&&o!==n)guardar(()=>API.estado(it.id,n),`${it.cliente}: ${EST[n].toLowerCase()}`,()=>API.estado(it.id,o));return}
   const ed=e.target.closest('[data-ed]');if(ed){openEd(ed.dataset.ed);return}
   if(e.target.closest('#addday')){openEd(null,S.sel);return}
   const ch=e.target.closest('.chip');if(ch){openEd(ch.dataset.id);return}
@@ -463,7 +470,7 @@ $('#vmain').addEventListener('dragstart',e=>{const ch=e.target.closest('.chip');
 $('#vmain').addEventListener('dragover',e=>{const c=e.target.closest('.cell[data-d]');if(c&&dragId){e.preventDefault();document.querySelectorAll('.cell.ov').forEach(x=>x!==c&&x.classList.remove('ov'));c.classList.add('ov')}});
 $('#vmain').addEventListener('dragleave',e=>{const c=e.target.closest('.cell');if(c&&!c.contains(e.relatedTarget))c.classList.remove('ov')});
 $('#vmain').addEventListener('drop',e=>{const c=e.target.closest('.cell[data-d]');if(!c||!dragId)return;e.preventDefault();
-  const it=items.find(i=>i.id===dragId);dragId=null;render();if(it)openMove(it,c.dataset.d)});
+  const it=items.find(i=>i.id===dragId);dragId=null;render();if(it&&it.web){toast(WEBMSG);return}if(it)openMove(it,c.dataset.d)});
 /* ventana para confirmar o ajustar día y hora al mover una ficha */
 let mv=null;
 function openMove(it,fecha){
