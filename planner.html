@@ -94,6 +94,7 @@ h1{font-size:clamp(32px,4.6vw,48px);font-weight:700}
 .st button[aria-pressed=true][data-st=cancelado]{background:#7a8296;color:#fff}
 .cf{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;color:var(--mut);gap:8px}
 .lk{background:none;border:0;color:var(--cobt);font-weight:600;min-height:36px;padding:0 4px}
+.wa{display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:9px;background:#128c4b;color:#fff;font-weight:600;font-size:14.5px;text-decoration:none}
 .webt{font-size:12.5px;font-weight:700;color:var(--cobt)}
 .last{font-size:13.5px;background:var(--zone);border-radius:8px;padding:6px 9px;margin:0}
 .empty{color:var(--mut);text-align:center;padding:26px 10px;font-size:15px}
@@ -258,7 +259,10 @@ const IMPORT=[
   {id:'i261203a',fecha:'2026-12-03',hora:'10:00',tipo:'Instalación',cliente:'Don Mauricio',direccion:'',tecnicos:['Cristian Rey']}];
 const COL=Object.fromEntries(TIPOS.map(t=>[t.k,t.c]));
 const EST={agendado:'Agendado',realizado:'Realizado',cancelado:'Cancelado'};
-const FER={'01-01':'Año Nuevo','05-01':'Día del Trabajo','05-21':'Glorias Navales','08-15':'Asunción','09-18':'Fiestas Patrias','09-19':'Glorias del Ejército','11-01':'Todos los Santos','12-08':'Inmaculada Concepción','12-25':'Navidad'};
+const FER={'01-01':'Año Nuevo','05-01':'Día del Trabajo','05-21':'Glorias Navales','07-16':'Virgen del Carmen','08-15':'Asunción','09-18':'Fiestas Patrias','09-19':'Glorias del Ejército','11-01':'Todos los Santos','12-08':'Inmaculada Concepción','12-25':'Navidad'};
+/* Feriados que cambian de fecha: agregar cada año aquí y en Amelia (días libres de la empresa) */
+const FERM={'2027-03-26':'Viernes Santo','2027-03-27':'Sábado Santo','2027-06-21':'Pueblos Indígenas','2027-06-28':'San Pedro y San Pablo','2027-09-17':'Fiestas Patrias','2027-10-11':'Encuentro de Dos Mundos','2027-10-31':'Iglesias Evangélicas','2028-04-14':'Viernes Santo','2028-04-15':'Sábado Santo','2028-06-20':'Pueblos Indígenas','2028-06-26':'San Pedro y San Pablo','2028-10-09':'Encuentro de Dos Mundos','2028-10-27':'Iglesias Evangélicas'};
+const feriado=k=>FER[k.slice(5)]||FERM[k];
 const KEY='pneuma-planner-v2',SUBIDO='pneuma-planner-subido';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -314,7 +318,7 @@ function renderCal(L){
   let h='<div class="wk">'+['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<span><span class="l">${d}</span><span class="s" aria-hidden="true"></span></span>`).join('')+'</div><div class="grid">';
   for(let c=0;c<n;c++){const d=c-off+1;
     if(d<1||d>dim){h+='<div class="cell out"></div>';continue}
-    const k=key(S.y,S.m,d),a=by[k]||[],fer=FER[k.slice(5)];
+    const k=key(S.y,S.m,d),a=by[k]||[],fer=feriado(k);
     h+=`<div class="cell${k===TODAY?' today':''}${k===S.sel?' sel':''}" data-d="${k}" tabindex="0" aria-label="${esc(fdia(k))}, ${a.length} actividades"><div class="dn"><b>${d}</b>${fer?`<span class="hl">${fer}</span>`:''}</div>`+
       a.map(chipH).join('')+
       `<div class="dots">${a.map(i=>`<i class="${i.estado}" style="--c:${COL[i.tipo]}"></i>`).join('')}</div></div>`;}
@@ -324,7 +328,10 @@ function renderCal(L){
 
 /* Reservas de la página web (ficha con i.web): fecha, hora y anulación se manejan en Amelia */
 const WEBMSG='Es una reserva web: el cambio de fecha, hora o anulación se hace en Amelia y se refleja aquí solo.';
-const webKv=w=>[['Servicio',w.servicio],['Vehículo',[w.vehiculo,w.anio].filter(Boolean).join(' · ')],['Patente',w.patente],['Problema',w.problema]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')+(w.telefono?`<dt>Teléfono</dt><dd><a href="tel:${esc(String(w.telefono).replace(/[^+d]/g,''))}" style="color:var(--cobt)">${esc(w.telefono)}</a></dd>`:'');
+const webKv=w=>[['Servicio',w.servicio],['Vehículo',[w.vehiculo,w.anio].filter(Boolean).join(' · ')],['Patente',w.patente],['Problema',w.problema]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')+(w.telefono?`<dt>Teléfono</dt><dd><a href="tel:${esc(String(w.telefono).replace(/[^+0-9]/g,''))}" style="color:var(--cobt)">${esc(w.telefono)}</a></dd>`:'');
+/* Abre WhatsApp con el mensaje listo; la persona elige el grupo y envía */
+const waUrl=i=>{const w=i.web,t={agendado:'📅 *Reserva web*',realizado:'✅ *Servicio realizado*',cancelado:'❌ *Reserva cancelada*'}[i.estado];
+  return 'https://wa.me/?text='+encodeURIComponent([t,`${fdia(i.fecha)}, ${i.hora}`,w.servicio,'',`Cliente: ${i.cliente}`,w.telefono&&`Teléfono: ${w.telefono}`,(w.vehiculo||w.anio)&&`Vehículo: ${[w.vehiculo,w.anio].filter(Boolean).join(' ')}`,w.patente&&`Patente: ${w.patente}`,w.problema&&`Problema: ${w.problema}`,i.tecnicos.length&&`Equipo: ${i.tecnicos.join(', ')}`].filter(x=>x||x==='').join(String.fromCharCode(10)))};
 function cardH(i,noTime){
   const n=i.comentarios.length,last=i.comentarios[n-1];
   return `<article class="card ${i.estado}" style="--c:${COL[i.tipo]||'#888'}">
@@ -334,11 +341,12 @@ function cardH(i,noTime){
   <dl class="kv">${i.web?webKv(i.web):''}<dt>Equipo</dt><dd>${esc(i.tecnicos.join(', ')||'Sin asignar')}</dd>${ADM?`<dt>Valor</dt><dd class="money">${+i.valor?clp.format(i.valor):'Sin costo'}</dd>`:''}</dl>
   ${last?`<p class="last">${last.por?`<b>${esc(last.por)}:</b> `:''}${esc(last.txt)}</p>`:''}
   ${!ADM&&i.estado==='cancelado'?'<b>Cancelado</b>':`<div class="st${ADM?'':' two'}" role="group" aria-label="Estado">${Object.keys(EST).filter(s=>ADM||s!=='cancelado').map(s=>`<button type="button" data-st="${s}" data-id="${esc(i.id)}" aria-pressed="${i.estado===s}">${EST[s]}</button>`).join('')}</div>`}
+  ${i.web?`<a class="wa" href="${esc(waUrl(i))}" target="_blank" rel="noopener">Enviar por WhatsApp</a>`:''}
   <div class="cf"><span>${n?n+(n>1?' comentarios':' comentario'):'Sin comentarios'}</span><button type="button" class="lk" data-ed="${esc(i.id)}">${ADM?'Editar y comentar':'Ver y comentar'}</button></div></article>`;
 }
 
 function renderSide(){
-  const a=sorted(items.filter(i=>i.fecha===S.sel&&match(i))),fer=FER[S.sel.slice(5)];
+  const a=sorted(items.filter(i=>i.fecha===S.sel&&match(i))),fer=feriado(S.sel);
   $('#side').innerHTML=`<div class="sh"><div><h2>${esc(fdia(S.sel))}</h2><small>${fer?fer+' · ':''}${a.length} actividad${a.length===1?'':'es'}</small></div><button class="bt pri soloadm" id="addday">+ Agregar</button></div>
   <div class="sb">${a.length?a.map(i=>cardH(i)).join(''):`<p class="empty">Sin actividades este día.${ADM?'<br>Usa «Agregar» para crear una ficha.':''}</p>`}</div>`;
 }
@@ -346,7 +354,7 @@ function renderSide(){
 function renderList(L){
   const g={};L.forEach(i=>(g[i.fecha]=g[i.fecha]||[]).push(i));
   const ks=Object.keys(g);
-  $('#vmain').innerHTML=ks.length?'<div class="list">'+ks.map(k=>`<div class="lday"><h3>${esc(fdia(k))}${FER[k.slice(5)]?' · '+FER[k.slice(5)]:''}</h3>`+
+  $('#vmain').innerHTML=ks.length?'<div class="list">'+ks.map(k=>`<div class="lday"><h3>${esc(fdia(k))}${feriado(k)?' · '+feriado(k):''}</h3>`+
     g[k].map(i=>`<div class="lrow"><span class="hr">${esc(i.hora)}</span>${cardH(i,true)}</div>`).join('')+'</div>').join('')+'</div>':'<p class="empty">No hay actividades que coincidan con los filtros.</p>';
 }
 
