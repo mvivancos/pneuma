@@ -523,14 +523,14 @@ const DEFAULT_CFG = {
 
 /* ============ data layer ============ */
 const S = {
-  area:'auto', route:{name:'inicio'}, demo:false, ready:false,
+  area:'home', route:{name:'planner'}, demo:false, ready:false,
   clientes:new Map(), vehiculos:new Map(), trabajos:new Map(), catalogo:new Map(),
-  cotizaciones:new Map(), clientesadm:new Map(), catalogoadm:new Map(), instalaciones:new Map(), pmp:new Map(), finingresos:new Map(), fingastos:new Map(), finrecurrentes:new Map(), finomit:new Map(), informes:new Map(), rrhhtrab:new Map(), rrhhaus:new Map(), rrhhreg:new Map(), finconfig:null, isOwner:false, lastRoute:{}, qcot:'', fcot:'todas',
+  cotizaciones:new Map(), clientesadm:new Map(), catalogoadm:new Map(), instalaciones:new Map(), pmp:new Map(), finingresos:new Map(), fingastos:new Map(), finrecurrentes:new Map(), finomit:new Map(), informes:new Map(), rrhhtrab:new Map(), rrhhaus:new Map(), rrhhreg:new Map(), planner:new Map(), plannerval:new Map(), finconfig:null, isOwner:false, lastRoute:{}, qcot:'', fcot:'todas',
   cfg:{...DEFAULT_CFG}, canEdit:false, canWrite:true, uid:null,
-  editing:false, filtro:'abiertos', q:'', qc:'', qcat:''
+  editing:false, filtro:'abiertos', catVer:'adm', qc:'', qcat:''
 };
 let sb=null, rt=null, assets=null, downloads=null;
-const COLS = ['clientes','vehiculos','trabajos','catalogo','cotizaciones','clientesadm','catalogoadm','instalaciones','pmp','finingresos','fingastos','finrecurrentes','finomit','informes','rrhhtrab','rrhhaus','rrhhreg'];
+const COLS = ['clientes','vehiculos','trabajos','catalogo','cotizaciones','clientesadm','catalogoadm','instalaciones','pmp','finingresos','fingastos','finrecurrentes','finomit','informes','rrhhtrab','rrhhaus','rrhhreg','planner','plannerval'];
 
 /* Every row of table docs is one document: (col, id) -> data. Single documents config/empresa and finconfig/general live there too. */
 function applyDoc(col, id, data){
@@ -594,8 +594,8 @@ const Data = {
     }
     S.login = false; S.uid = session.user.id; S.email = email; S.nombre = u.nombre;
     S.canEdit = S.isOwner = u.rol === 'admin'; S.canWrite = true;
-    /* Primera vista al abrir: Planner para quienes tienen acceso completo; Automotriz para el resto */
-    if (S.isOwner) { S.area = 'admin'; S.route = {name:'planner'}; } else { S.area = 'auto'; S.route = {name:'inicio'}; }
+    /* Primera vista al abrir, para todos: INICIO > Planner */
+    S.area = 'home'; S.route = {name:'planner'};
     assets = { upload: async (blob, o={}) => ({ id: await Data.upload(blob, o) }), delete: id => Data.dropPhoto(id) };
     downloads = { async save({filename, data}){
       const url = URL.createObjectURL(data), a = document.createElement('a');
@@ -736,7 +736,9 @@ function modal(html){ $('#modal').innerHTML = html ? `<div class="modal" data-ac
 let renderQ=false;
 function onData(){ if (S.editing) { refreshLive(); return; } if (renderQ) return; renderQ=true; requestAnimationFrame(()=>{renderQ=false; render();}); }
 
-const AREAS = [['admin','Administración'],['auto','Automotriz'],['pmp','PMP AC'],['inf','Informes']];
+const AREAS = [['home','Inicio'],['admin','Administración'],['pmp','PMP AC'],['auto','Automotriz'],['inf','Informes']];
+const AREAS_TODOS = ['home','auto','inf']; /* el resto es solo para administradores */
+const AREA_INI = {home:'planner', admin:'cotizaciones', pmp:'agenda', auto:'clientes', inf:'inf-inst'};
 function loginView(){
   return `<form class="login" id="loginf" novalidate><h1>Ingresar</h1><p class="muted small" style="margin:0">Pneuma Services · acceso del equipo</p>
     <div class="f"><label for="lg-email">Correo</label><input class="in" id="lg-email" type="email" autocomplete="username" inputmode="email" value="${esc(S.loginEmail||'')}"></div>
@@ -757,23 +759,26 @@ function render(){
   const nAg = S.ready ? agendaPendientes().length : 0;
   const nFin = S.ready && S.isOwner ? finIngs().filter(vencida).length : 0;
   const nRh = rhPendientes();
-  $('#areas').innerHTML = (S.isOwner || S.demo ? AREAS : AREAS.filter(a=>a[0]==='auto'||a[0]==='inf')).map(([k,l])=>`<button data-act="area" data-k="${k}" aria-current="${S.area===k}">${l}${k==='admin'&&(nFin+nRh)?`<span class="dot">${nFin+nRh}</span>`:''}${k==='pmp'&&nAg?`<span class="dot">${nAg}</span>`:''}</button>`).join('');
+  $('#areas').innerHTML = (S.isOwner || S.demo ? AREAS : AREAS.filter(a=>AREAS_TODOS.includes(a[0]))).map(([k,l])=>`<button data-act="area" data-k="${k}" aria-current="${S.area===k}">${l}${k==='admin'&&(nFin+nRh)?`<span class="dot">${nFin+nRh}</span>`:''}${k==='pmp'&&nAg?`<span class="dot">${nAg}</span>`:''}</button>`).join('');
   $('#who').innerHTML = S.demo ? 'Modo demostración' : S.nombre ? `<span class="nm">${esc(S.nombre)}</span><button type="button" data-act="cuenta">Cuenta</button>` : '';
   const ae = document.activeElement, aid = ae && ae.id, sel = ae && ae.selectionStart;
   const v = $('#view');
   if (!S.ready) { v.innerHTML = `<p class="muted" style="padding-top:24px">Conectando con la base de datos…</p>`; return; }
   const r = S.route;
   v.classList.toggle('wide', r.name==='fin-ing');
-  const tabs = S.area==='inf' ? [...INF_SUBS]
+  /* El Planner vive en un iframe: no se vuelve a crear con cada dato nuevo, para no perder lo que se está escribiendo. */
+  const pf = r.name==='planner' && v.querySelector('.planner-frame');
+  if (pf) { try { pf.contentWindow.plannerRefresh?.(); } catch {} return; }
+  const tabs = S.area==='home' ? [['planner','Planner']]
+    : S.area==='inf' ? [...INF_SUBS]
     : S.area==='pmp' ? [['agenda','Agenda'+(nAg?` <span class="dot">${nAg}</span>`:'')],['pmp','Programa'],['pmp-contratos','Contratos'],['pmp-inst','Instalaciones']]
     : S.area==='admin'
-    ? [['planner','Planner'],['cotizaciones','Cotizaciones'],['cot-catalogo','Servicios y precios'],...(S.isOwner?[['fin','Extintor'+(nFin?` <span class="dot">${nFin}</span>`:'')]]:[]),...(S.isOwner?[['rrhh','RRHH'+(nRh?` <span class="dot">${nRh}</span>`:'')]]:[])]
-    : [['inicio','Inicio'],['clientes','Clientes'],['trabajos','Trabajos'],['catalogo','Catálogo de servicios']];
-  if (S.canEdit) tabs.push(['ajustes','Ajustes']);
+    ? [['cotizaciones','Cotizaciones'],['cot-catalogo','Servicios y precios'],...(S.isOwner?[['fin','Extintor'+(nFin?` <span class="dot">${nFin}</span>`:'')]]:[]),...(S.isOwner?[['rrhh','RRHH'+(nRh?` <span class="dot">${nRh}</span>`:'')]]:[]),...(S.canEdit?[['ajustes','Ajustes']]:[])]
+    : [['clientes','Clientes'],['trabajos','Trabajos'],['catalogo','Catálogo de servicios']];
   const cur = tabOf(r.name);
   let html = (S.demo ? `<div class="banner">Modo demostración: la base de datos compartida no está disponible en esta vista. Puedes probar todo, pero nada se guarda.</div>` : '')
-    + `<nav class="subnav" aria-label="${({admin:'Administración',pmp:'PMP AC',inf:'Informes'})[S.area]||'Automotriz'}">${tabs.map(([k,l])=>`<button data-act="nav" data-k="${k}" aria-current="${cur===k}">${l}</button>`).join('')}</nav>`;
-  const V = Views[r.name] || ({admin:Views.cotizaciones, pmp:Views.agenda, inf:Views['inf-inst']})[S.area] || Views.inicio;
+    + `<nav class="subnav" aria-label="${AREAS.find(a=>a[0]===S.area)[1]}">${tabs.map(([k,l])=>`<button data-act="nav" data-k="${k}" aria-current="${cur===k}">${l}</button>`).join('')}</nav>`;
+  const V = Views[r.name] || Views[AREA_INI[S.area]];
   html += V(r);
   v.innerHTML = html;
   if (Views[r.name+'_after']) Views[r.name+'_after'](r);
@@ -785,11 +790,12 @@ function tabOf(n){
 }
 function switchArea(a){
   if (S.area===a) return;
-  if (!S.isOwner && !S.demo && a!=='auto' && a!=='inf') return;
+  if (!S.isOwner && !S.demo && !AREAS_TODOS.includes(a)) return;
   S.lastRoute[S.area] = S.route; S.area = a;
   const last = S.lastRoute[a];
-  S.route = last && !/nuev|editar|ajustes/.test(last.name) ? last : {name: ({admin:'cotizaciones', pmp:'agenda', inf:'inf-inst'})[a] || 'inicio'};
+  S.route = last && !/nuev|editar|ajustes/.test(last.name) ? last : {name: AREA_INI[a]};
   $('#savebar').innerHTML=''; render(); window.scrollTo(0,0);
+  $('#areas [aria-current="true"]')?.scrollIntoView({block:'nearest', inline:'center'});
 }
 function soonView(){
   const l = AREAS.find(a=>a[0]===S.area)[1];
@@ -799,34 +805,15 @@ function soonView(){
 /* ============ views ============ */
 const Views = {};
 
-Views.inicio = () => {
-  const ts = [...S.trabajos.values()];
-  const count = k => ts.filter(t=>t.estado===k).length;
-  const abiertos = ts.filter(t=>t.estado!=='entregado').sort((a,b)=>(b.numero||0)-(a.numero||0)).slice(0,8);
-  return `
-  <section class="search">
-    <label for="qpat">Buscar por patente</label>
-    <div class="row"><div class="plateinput grow"><input id="qpat" placeholder="ABCD12" autocomplete="off" maxlength="10" value="${esc(S.q)}" aria-label="Patente"></div>
-      <button class="btn pri" data-act="nav" data-k="cliente-nuevo">+ Nuevo cliente</button>
-      <button class="btn" data-act="nav" data-k="trabajo-nuevo">+ Nuevo trabajo</button></div>
-    <div id="qres">${searchResults(S.q)}</div>
-  </section>
-  <div class="head"><div><h2>Taller hoy</h2></div></div>
-  <div class="stats">${ESTADOS.map(([k,l])=>`<button class="stat" data-act="filtro" data-k="${k}"><b>${count(k)}</b><span>${l}</span></button>`).join('')}</div>
-  <div class="head"><h2>Trabajos abiertos</h2><button class="btn ghost sm" data-act="filtro" data-k="abiertos">Ver todos</button></div>
-  ${abiertos.length ? `<div class="list">${abiertos.map(jobRow).join('')}</div>` : `<div class="empty">No hay trabajos abiertos.<button class="btn pri" data-act="nav" data-k="trabajo-nuevo">Registrar el primer trabajo</button></div>`}`;
-};
-function searchResults(q){
-  const p = normPat(q); const qq = String(q||'').trim().toLowerCase();
-  if (!qq) return `<p class="hint">Escribe la patente (o parte de ella), el nombre o el celular del cliente.</p>`;
+/* Vehículos que coinciden con el buscador de Clientes: patente, nombre o celular */
+function vehResults(q){
+  const p = normPat(q), qq = String(q||'').trim().toLowerCase();
+  if (!qq) return '';
   const vs = [...S.vehiculos.values()].filter(v => (p && v.patente.includes(p)) || (cli(v.clienteId)?.nombre||'').toLowerCase().includes(qq) || normPat(cli(v.clienteId)?.celular).includes(p && p.length>3 ? p : '#')).slice(0,8);
-  if (!vs.length) return `<div class="row"><p class="muted grow" style="margin:0">No hay vehículos con «${esc(q)}».</p>${p.length>=5?`<button class="btn" data-act="nuevo-con-pat" data-p="${esc(p)}">Registrar ${patHTML(p)}</button>`:''}</div>`;
-  return `<div class="list">${vs.map(v=>{ const c=cli(v.clienteId); const n=jobsOfVeh(v.id).length;
-    return `<button class="item" data-act="nav" data-k="vehiculo" data-id="${esc(v.id)}">${patHTML(v.patente)}<div class="grow"><div class="t">${esc(v.marca)} ${esc(v.modelo)} ${v.anio?`<span class="muted">${esc(v.anio)}</span>`:''}</div><div class="s">${esc(c?.nombre||'Sin cliente')} · ${esc(c?.celular||'')}</div></div><div class="r small muted">${n} trabajo${n===1?'':'s'}</div></button>`;}).join('')}</div>`;
+  if (!vs.length) return /\d/.test(p) && /[A-Z]/.test(p) && p.length>=5 && p.length<=6 ? `<div class="row"><p class="muted grow" style="margin:0">No hay vehículos con «${esc(q)}».</p><button class="btn" data-act="nuevo-con-pat" data-p="${esc(p)}">Registrar ${patHTML(p)}</button></div>` : '';
+  return `<h3 style="margin:0">Vehículos</h3><div class="list">${vs.map(v=>{ const c=cli(v.clienteId); const n=jobsOfVeh(v.id).length;
+    return `<button class="item" data-act="nav" data-k="vehiculo" data-id="${esc(v.id)}">${patHTML(v.patente)}<div class="grow"><div class="t">${esc(v.marca)} ${esc(v.modelo)} ${v.anio?`<span class="muted">${esc(v.anio)}</span>`:''}</div><div class="s">${esc(c?.nombre||'Sin cliente')} · ${esc(c?.celular||'')}</div></div><div class="r small muted">${n} trabajo${n===1?'':'s'}</div></button>`;}).join('')}</div><h3 style="margin:0">Clientes</h3>`;
 }
-Views.inicio_after = () => {
-  $('#qpat').addEventListener('input', e => { S.q = e.target.value; $('#qres').innerHTML = searchResults(S.q); });
-};
 function jobRow(t){
   const v = veh(t.vehiculoId), c = cli(t.clienteId);
   return `<button class="item" data-act="nav" data-k="trabajo" data-id="${esc(t.id)}">
@@ -839,8 +826,9 @@ function jobRow(t){
 Views.clientes = () => {
   const q = S.qc.trim().toLowerCase(), qp = normPat(S.qc);
   const cs = [...S.clientes.values()].filter(c => !q || c.nombre.toLowerCase().includes(q) || (qp && vehsOf(c.id).some(v=>v.patente.includes(qp))) || normPat(c.celular).includes(qp||'#')).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-  return `<div class="head"><div><h1>Clientes</h1><p>${S.clientes.size} registrados</p></div><button class="btn pri" data-act="nav" data-k="cliente-nuevo">+ Nuevo cliente</button></div>
-  <div class="stack"><input class="in" id="qcli" placeholder="Buscar por nombre, celular o patente" value="${esc(S.qc)}" autocomplete="off">
+  return `<div class="head"><div><h1>Clientes</h1><p>${S.clientes.size} registrados</p></div><div class="row"><button class="btn pri" data-act="nav" data-k="cliente-nuevo">+ Nuevo cliente</button><button class="btn" data-act="nav" data-k="trabajo-nuevo">+ Nuevo trabajo</button></div></div>
+  <div class="stack"><input class="in" id="qcli" aria-label="Buscar cliente o vehículo" placeholder="Buscar por patente, nombre o celular" value="${esc(S.qc)}" autocomplete="off">
+  ${vehResults(S.qc)}
   <div id="clires">${cs.length ? `<div class="list">${cs.map(c=>`<button class="item" data-act="nav" data-k="cliente" data-id="${esc(c.id)}"><div class="grow"><div class="t">${esc(c.nombre)}</div><div class="s">${esc(c.celular)}${c.correo?' · '+esc(c.correo):''}</div></div><div class="r"><div class="chips">${vehsOf(c.id).map(v=>patHTML(v.patente)).join('')}</div></div></button>`).join('')}</div>`
     : `<div class="empty">${S.clientes.size?'Ningún cliente coincide con la búsqueda.':'Aún no hay clientes registrados.'}<button class="btn pri" data-act="nav" data-k="cliente-nuevo">Registrar cliente</button></div>`}</div></div>`;
 };
@@ -1108,7 +1096,7 @@ function catModal(){
   items.forEach(s=>{ if (s.categoria!==last){ body+=`<h3 style="margin:14px 0 2px">${esc(s.categoria)}</h3>`; last=s.categoria; }
     body += `<button class="pick" data-act="cat-add" data-id="${esc(s.id)}"><span><b>${esc(s.nombre)}</b><small>${esc(s.codigo)}${s.tiempo?' · '+esc(s.tiempo):''}</small></span><span class="money">${clp(s.precio)}${UNIDADES[s.unidad]?' /'+UNIDADES[s.unidad]:''}</span></button>`; });
   return `<div class="dlg"><header><h2>Agregar servicio</h2><input class="in" id="qcat" placeholder="Buscar: carga, compresor, tablero…" value="${esc(S.qcat)}" autocomplete="off"></header>
-    <div class="body" id="catbody">${body || `<p class="muted">${S.catalogo.size?'Ningún servicio coincide.':'El catálogo está vacío. Un administrador puede cargarlo en Catálogo de servicios.'}</p>`}</div>
+    <div class="body" id="catbody">${body || `<p class="muted">${S.catalogo.size?'Ningún servicio coincide.':'El catálogo está vacío. Un administrador puede cargarlo en Administración, Servicios y precios.'}</p>`}</div>
     <footer><button class="btn" data-act="close">Listo</button></footer></div>`;
 }
 
@@ -1160,16 +1148,24 @@ async function saveTrabajo(){
 }
 
 /* --- catálogo --- */
-Views.catalogo = () => {
-  const items = catList(); let last='', html='';
+/* edit=false: solo consulta (Automotriz). edit=true: Administración > Servicios y precios. */
+const precioIva = s => {
+  const u = UNIDADES[s.unidad]?' /'+UNIDADES[s.unidad]:'', p = +s.precio||0, m = S.cfg.ivaModo;
+  if (m==='sin' || !p) return `<span class="money">${clp(p)}${u}</span>`;
+  const neto = m==='incluido' ? Math.round(p/1.19) : p, total = m==='incluido' ? p : Math.round(p*1.19);
+  return `<span class="money">${clp(total)}${u}</span><span class="dt">Total con IVA</span><span class="dt">Neto ${clp(neto)}${u}</span>`;
+};
+const catAutoHTML = edit => {
+  const items = catList().filter(s => edit || s.activo!==false); let last='', html='';
   items.forEach(s=>{ if (s.categoria!==last){ html+=`<h3>${esc(s.categoria)}</h3>`; last=s.categoria; }
     html += `<div class="svc ${s.activo===false?'off':''}"><code>${esc(s.codigo)}</code><div><div class="n">${esc(s.nombre)}</div><div class="dt">${esc(s.detalle||'')}</div>${s.nota?`<div class="dt"><i>${esc(s.nota)}</i></div>`:''}${s.tiempo?`<div class="dt">Tiempo estimado: ${esc(s.tiempo)}</div>`:''}</div>
-      <div class="p">${S.canEdit?`<div class="unit"><input class="in price num" type="number" min="0" data-price="${esc(s.id)}" value="${esc(s.precio)}" aria-label="Precio ${esc(s.nombre)}"><span>${UNIDADES[s.unidad]?'/'+UNIDADES[s.unidad]:''}</span></div><label class="check small"><input type="checkbox" data-activo="${esc(s.id)}" ${s.activo!==false?'checked':''}>Activo</label>`:`<span class="money">${clp(s.precio)}${UNIDADES[s.unidad]?' /'+UNIDADES[s.unidad]:''}</span>`}</div></div>`; });
-  return `<div class="head"><div><h1>Catálogo de servicios</h1><p>${items.length} servicios de aire acondicionado automotriz · ${S.cfg.ivaModo==='neto'?'valores netos, se suma IVA':S.cfg.ivaModo==='incluido'?'valores con IVA incluido':'valores sin desglose de IVA'}</p></div>${S.canEdit?`<button class="btn" data-act="svc-new">+ Nuevo servicio</button>`:''}</div>
-  ${S.canEdit?`<p class="hint">Los cambios de precio se guardan al salir del campo y aplican a los trabajos nuevos; los trabajos ya guardados conservan su precio.</p>`:''}
+      <div class="p">${edit?`<div class="unit"><input class="in price num" type="number" min="0" data-price="${esc(s.id)}" value="${esc(s.precio)}" aria-label="Precio ${esc(s.nombre)}"><span>${UNIDADES[s.unidad]?'/'+UNIDADES[s.unidad]:''}</span></div><label class="check small"><input type="checkbox" data-activo="${esc(s.id)}" ${s.activo!==false?'checked':''}>Activo</label>`:precioIva(s)}</div></div>`; });
+  return `<div class="head"><div>${edit?'':'<h1>Catálogo de servicios</h1>'}<p>${items.length} servicios de aire acondicionado automotriz · ${S.cfg.ivaModo==='neto'?(edit?'valores netos, se suma IVA':'valor neto y total con IVA'):S.cfg.ivaModo==='incluido'?'valores con IVA incluido':'valores sin desglose de IVA'}</p></div>${edit?`<button class="btn" data-act="svc-new">+ Nuevo servicio</button>`:''}</div>
+  ${edit?`<p class="hint">Los cambios de precio se guardan al salir del campo y aplican a los trabajos nuevos; los trabajos ya guardados conservan su precio.</p>`:''}
   <div class="cat">${html || `<div class="empty">El catálogo está vacío.</div>`}</div>`;
 };
-Views.catalogo_after = () => {
+Views.catalogo = () => catAutoHTML(false);
+const catAutoBind = () => {
   document.querySelectorAll('[data-price]').forEach(el=>el.addEventListener('change', async ()=>{
     const s = S.catalogo.get(el.dataset.price); const p = Math.max(0, Math.round(+el.value||0));
     try { await Data.set('catalogo', s.id, {...strip(s), precio:p}); toast(s.codigo+': '+clp(p)); } catch(e){ toast(writeErr(e)); }
@@ -1252,7 +1248,7 @@ async function saveAjustes(){
   for (const [id,name,coll] of checks) { const v=+$('#'+id).value, u=maxNum(coll); if (v && v<=u) { err.textContent='El próximo N° de '+name+' debe ser mayor que '+u+'.'; return; } }
   try { busy(true); await Data.setCfg(data);
     for (const [id,name] of checks) { const el=$('#'+id); if (+el.value && el.value!==el.dataset.orig) await Data.setCounter(+el.value-1, name); }
-    toast('Ajustes guardados'); go(S.area==='admin'?'cotizaciones':'inicio',{force:true}); }
+    toast('Ajustes guardados'); go('cotizaciones',{force:true}); }
   catch(e){ err.textContent = writeErr(e); } finally { busy(false); }
 }
 
@@ -1442,7 +1438,7 @@ const ACT = {
   cancel: () => { const n=S.route.name, id=S.route.id;
     if (n.startsWith('inf-')) return go(id?'inf-inst-ver':'inf-inst',{id, force:true});
     if (n.startsWith('cot')) return go(id?'cot':'cotizaciones',{id, force:true});
-    if (n==='ajustes') return go(S.area==='admin'?'cotizaciones':'inicio',{force:true});
+    if (n==='ajustes') return go('cotizaciones',{force:true});
     go(id ? (n.startsWith('trabajo')?'trabajo':'cliente') : (n.startsWith('trabajo')?'trabajos':'clientes'), {id, force:true}); },
   close: () => modal(''),
   backdrop: (b,e) => { if (e.target===b) modal(''); },
@@ -1841,10 +1837,13 @@ Views['cot-catalogo'] = () => {
       <div class="p">${S.canEdit?`<div class="unit"><input class="in price num" type="number" min="0" data-pricea="${esc(s.id)}" value="${esc(s.precio)}" aria-label="Precio ${esc(s.nombre)}"><span>${usuf(s.unidad)?'/'+usuf(s.unidad):''}</span></div>${+s.precio?'':'<span class="zero">Por definir</span>'}<div class="row" style="gap:6px"><label class="check small"><input type="checkbox" data-activoa="${esc(s.id)}" ${s.activo!==false?'checked':''}>Activo</label><button class="btn ghost sm" data-act="svca-edit" data-id="${esc(s.id)}">Editar</button></div>`
         : (+s.precio?`<span class="money">${clp(s.precio)}${usuf(s.unidad)?' /'+usuf(s.unidad):''}</span>`:'<span class="zero">Por definir</span>')}</div></div>`).join('');
   }).join('');
-  return `<div class="head"><div><h1>Servicios y precios</h1><p>Catálogo para cotizaciones · valores netos. Los cambios aplican a cotizaciones nuevas.</p></div>${S.canEdit?`<button class="btn pri" data-act="svca-new">+ Nuevo servicio o material</button>`:''}</div>
+  const top = `<div class="head"><div><h1>Servicios y precios</h1></div></div><div class="chips" style="margin-bottom:14px">${[['adm','Climatización y cotizaciones',items.length],['auto','Automotriz',S.catalogo.size]].map(([k,l,n])=>`<button class="chip" data-act="cat-ver" data-k="${k}" aria-pressed="${S.catVer===k}">${l}<span class="n">${n}</span></button>`).join('')}</div>`;
+  if (S.catVer==='auto') return top + catAutoHTML(S.canEdit);
+  return top + `<div class="head"><div><p>Catálogo para cotizaciones · valores netos. Los cambios aplican a cotizaciones nuevas.</p></div>${S.canEdit?`<button class="btn pri" data-act="svca-new">+ Nuevo servicio o material</button>`:''}</div>
   <div class="cat">${html || `<div class="empty">El catálogo está vacío.</div>`}</div>`;
 };
 Views['cot-catalogo_after'] = () => {
+  if (S.catVer==='auto') return catAutoBind();
   document.querySelectorAll('[data-pricea]').forEach(el=>el.addEventListener('change', async ()=>{
     const s = S.catalogoadm.get(el.dataset.pricea), p = Math.max(0, Math.round(+el.value||0));
     try { await Data.set('catalogoadm', s.id, {...strip(s), precio:p}); toast(s.codigo+': '+clp(p)); } catch(e){ toast(writeErr(e)); }
@@ -2089,7 +2088,45 @@ const pmpCant = p => pmpEqs(p).reduce((s,e)=>s+(+e.cantidad||0),0);
 const pmpMonto = p => pmpEqs(p).reduce((s,e)=>s+(+e.cantidad||0)*(+e.valor||0),0);
 const pmpEqTxt = p => pmpEqs(p).map(e=>`${e.equipo||'Equipo'}${e.cantidad?' × '+e.cantidad:''}`).join(', ');
 
-/* ---------- Planner: prototipo en desarrollo (planner.html, datos solo en este navegador) ---------- */
+/* ---------- INICIO > Planner (planner.html en un iframe, datos compartidos) ----------
+   Ficha: docs 'planner'. Valor: docs 'plannerval', que el servidor solo entrega a administradores.
+   Los técnicos comentan y marcan Realizado con las funciones planner_comentar y planner_estado. */
+window.PlannerAPI = {
+  get listo(){ return S.ready; }, get admin(){ return !!S.canEdit; }, get demo(){ return S.demo; }, get nombre(){ return S.nombre || 'Demostración'; },
+  err: e => e && e.code==='P0001' ? e.message : writeErr(e),
+  lista: () => [...S.planner.values()].map(p => ({...structuredClone(p), valor: S.canEdit ? +(S.plannerval.get(p.id)||{}).valor||0 : 0})),
+  /* guarda varias fichas en una sola operación */
+  async guardar(fichas){
+    const rows = fichas.flatMap(f => { const {id, valor, ...data} = structuredClone(f); return [{col:'planner', id, data}, {col:'plannerval', id, data:{valor:+valor||0}}]; });
+    if (!S.demo) { const { error } = await sb.from('docs').upsert(rows); if (error) throw error; }
+    rows.forEach(r => applyDoc(r.col, r.id, r.data)); onData();
+  },
+  /* aplica un cambio sobre la versión más reciente, para no pisar comentarios o estados de otra persona */
+  async cambiar(id, fn){
+    if (!S.demo) {
+      const { data, error } = await sb.from('docs').select('col,data').in('col', ['planner','plannerval']).eq('id', id);
+      if (error) throw error;
+      ['planner','plannerval'].forEach(c => applyDoc(c, id, (data.find(r => r.col===c)||{}).data || null));
+    }
+    const f = PlannerAPI.lista().find(x => x.id===id);
+    if (!f) { onData(); throw Object.assign(new Error('Otra persona eliminó esta actividad.'), {code:'P0001'}); }
+    fn(f); await PlannerAPI.guardar([f]);
+  },
+  async borrar(id){
+    if (!S.demo) { const { error } = await sb.from('docs').delete().in('col', ['planner','plannerval']).eq('id', id); if (error) throw error; }
+    applyDoc('planner', id, null); applyDoc('plannerval', id, null); onData();
+  },
+  async comentar(id, txt){
+    if (S.demo) { const p = S.planner.get(id); applyDoc('planner', id, {...p, comentarios:[...p.comentarios, {t:new Date().toISOString(), txt, por:'Demostración'}]}); onData(); return; }
+    const { data, error } = await sb.rpc('planner_comentar', { p_id:id, p_txt:txt }); if (error) throw error;
+    applyDoc('planner', id, data); onData();
+  },
+  async estado(id, estado){
+    if (S.demo) { applyDoc('planner', id, {...S.planner.get(id), estado}); onData(); return; }
+    const { data, error } = await sb.rpc('planner_estado', { p_id:id, p_estado:estado }); if (error) throw error;
+    applyDoc('planner', id, data); onData();
+  }
+};
 Views.planner = () => `<div class="planner-box"><iframe src="./planner.html" title="Planner de servicios" class="planner-frame"></iframe></div>`;
 
 /* ---------- unified agenda ---------- */
@@ -2304,6 +2341,7 @@ async function pmpSave(id, isContrato){
 
 Object.assign(ACT, {
   area: b => { if (S.editing) { S.pendingNav={area:b.dataset.k}; return confirmLeave(); } switchArea(b.dataset.k); if (b.dataset.to && S.route.name!==b.dataset.to) go(b.dataset.to); },
+  'cat-ver': b => { S.catVer = b.dataset.k; render(); },
   fag: b => { S.fag = b.dataset.k; render(); },
   fpmp: b => { S.fpmp = b.dataset.k; render(); },
   'pmp-new': b => pmpModal(null, !!b.dataset.contrato),
