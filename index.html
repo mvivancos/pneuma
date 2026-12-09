@@ -124,6 +124,13 @@ h3{font-size:16px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute
 .st-diagnostico{background:var(--grey-bg);color:var(--muted)}
 .st-cotizado{background:var(--info-bg);color:var(--info)}
 .st-proceso{background:var(--warn-bg);color:var(--warn)}
+.st-repuestos{background:#fdecef;color:#b4123a}
+.pend{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:8px}
+.pend .x{border:0;background:none;font-size:20px;cursor:pointer;color:var(--muted)}
+.pendv{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.pendv:last-child{border-bottom:0}
+.pendv.ok .pd{text-decoration:line-through;color:var(--muted)}
+@media (max-width:640px){.pend{grid-template-columns:1fr auto auto}.pend .pn{grid-column:1/-1;order:3}}
 .st-terminado{background:var(--ok-bg);color:var(--ok)}
 .st-entregado{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -500,7 +507,7 @@ const sleep = ms => new Promise(r=>setTimeout(r,ms));
 const ls = { get(k,d){ try{ const v=localStorage.getItem('ps.'+k); return v==null?d:JSON.parse(v);}catch{return d} }, set(k,v){ try{localStorage.setItem('ps.'+k,JSON.stringify(v))}catch{} } };
 
 const ESTADOS = [
-  ['diagnostico','Diagnóstico'],['cotizado','Cotizado'],['proceso','En proceso'],['terminado','Terminado'],['entregado','Entregado']];
+  ['diagnostico','Diagnóstico'],['cotizado','Cotizado'],['repuestos','Esperando repuestos'],['proceso','En proceso'],['terminado','Terminado'],['entregado','Entregado']];
 const estLabel = k => (ESTADOS.find(e=>e[0]===k)||[k,k])[1];
 const estPill = k => `<span class="pill st-${esc(k)}">${esc(estLabel(k))}</span>`;
 const UNIDADES = {servicio:'', g:'g', hora:'h'};
@@ -711,14 +718,26 @@ const vehsOf = cid => [...S.vehiculos.values()].filter(v=>v.clienteId===cid).sor
 const jobsOfVeh = vid => [...S.trabajos.values()].filter(t=>t.vehiculoId===vid).sort((a,b)=>(b.numero||0)-(a.numero||0));
 const vehByPat = p => [...S.vehiculos.values()].find(v=>v.patente===normPat(p));
 const catList = () => [...S.catalogo.values()].sort((a,b)=>(a.orden||999)-(b.orden||999) || String(a.codigo).localeCompare(b.codigo));
-function totals(t, cfg=S.cfg){
-  const serv = (t.items||[]).reduce((s,i)=>s+(+i.cant||0)*(+i.precio||0),0);
-  const rep = (t.repuestos||[]).reduce((s,i)=>s+(+i.cant||0)*(+i.precio||0),0);
-  const sum = Math.round(serv+rep);
-  if (cfg.ivaModo==='incluido'){ const neto=Math.round(sum/1.19); return {serv,rep,neto,iva:sum-neto,total:sum,modo:'incluido'}; }
-  if (cfg.ivaModo==='sin') return {serv,rep,neto:sum,iva:0,total:sum,modo:'sin'};
-  const iva = Math.round(sum*0.19); return {serv,rep,neto:sum,iva,total:sum+iva,modo:'neto'};
+/* La Revisión y Diagnóstico (AA-01) es abonable: si el trabajo suma otro servicio o un repuesto, se descuenta sola (salvo que se desmarque). */
+const ABONO_COD = 'AA-01', ABONO_TXT = 'Abono revisión y diagnóstico';
+const lineSum = a => (a||[]).reduce((s,i)=>s+(+i.cant||0)*(+i.precio||0),0);
+function abonoInfo(t){
+  const rev = lineSum((t.items||[]).filter(i=>i.codigo===ABONO_COD));
+  const otro = lineSum((t.items||[]).filter(i=>i.codigo!==ABONO_COD)) + lineSum(t.repuestos);
+  const aplica = rev>0 && otro>0;
+  return {aplica, monto: aplica && !t.sinAbono ? Math.round(Math.min(rev, otro)) : 0, posible: Math.round(Math.min(rev, otro)), rev};
 }
+function totals(t, cfg=S.cfg){
+  const serv = lineSum(t.items), rep = lineSum(t.repuestos), abono = abonoInfo(t).monto;
+  const sum = Math.round(serv+rep-abono);
+  if (cfg.ivaModo==='incluido'){ const neto=Math.round(sum/1.19); return {serv,rep,abono,neto,iva:sum-neto,total:sum,modo:'incluido'}; }
+  if (cfg.ivaModo==='sin') return {serv,rep,abono,neto:sum,iva:0,total:sum,modo:'sin'};
+  const iva = Math.round(sum*0.19); return {serv,rep,abono,neto:sum,iva,total:sum+iva,modo:'neto'};
+}
+/* Repuestos que hay que conseguir antes de volver a citar al cliente */
+const pendDe = t => (t.pendientes||[]).filter(p=>p.desc);
+const pendFaltan = t => pendDe(t).filter(p=>!p.ok);
+const pendActivo = t => t.estado!=='entregado' && pendDe(t).length && (pendFaltan(t).length || !t.cita);
 function garantiaInfo(t){
   const aplica = !!t.garantia;
   const base = t.fechaEntrega || t.fecha || today();
@@ -854,7 +873,7 @@ Views.vehiculo = r => {
   const v = veh(r.id); if (!v) return `<div class="empty" style="margin-top:20px">Este vehículo ya no existe.</div>`;
   const c = cli(v.clienteId), jobs = jobsOfVeh(v.id);
   return `<div class="head"><div class="stack" style="gap:8px"><p class="small" style="margin:0"><button class="btn ghost sm" data-act="nav" data-k="cliente" data-id="${esc(v.clienteId)}">← ${esc(c?.nombre||'Cliente')}</button></p>
-    <div class="vehcard">${patHTML(v.patente,true)}<div><h1>${esc(v.marca)} ${esc(v.modelo)}</h1><p class="muted" style="margin:0">${esc(v.anio||'')} · ${esc(c?.nombre||'')} · ${esc(c?.celular||'')}</p></div></div></div>
+    <div class="vehcard">${patHTML(v.patente,true)}<div><h1>${esc(v.marca)} ${esc(v.modelo)}</h1><p class="muted" style="margin:0">${esc(v.anio||'')}${v.chasis?' · Chasis '+esc(v.chasis):''} · ${esc(c?.nombre||'')} · ${esc(c?.celular||'')}</p></div></div></div>
     <div class="row"><button class="btn" data-act="veh-modal" data-cid="${esc(v.clienteId)}" data-id="${esc(v.id)}">Editar vehículo</button><button class="btn pri" data-act="nav" data-k="trabajo-nuevo" data-vid="${esc(v.id)}">+ Nuevo trabajo</button></div></div>
   <div class="panel"><h3>Historial del vehículo</h3>${jobs.length?`<div class="list">${jobs.map(jobRow).join('')}</div>`:`<p class="muted">Sin trabajos registrados.</p>`}</div>`;
 };
@@ -883,13 +902,14 @@ function vehFields(v){
     <div class="f c3"><label for="v-marca">Marca <span class="req">*</span></label><input class="in" id="v-marca" required list="marcas" value="${esc(v?.marca)}" autocomplete="off"></div>
     <div class="f c4"><label for="v-modelo">Modelo <span class="req">*</span></label><input class="in" id="v-modelo" required value="${esc(v?.modelo)}" autocomplete="off"></div>
     <div class="f c2"><label for="v-anio">Año</label><input class="in" id="v-anio" type="number" inputmode="numeric" min="1950" max="${y}" value="${esc(v?.anio)}"></div>
+    <div class="f c6"><label for="v-chasis">N° de chasis <span class="muted">(opcional)</span></label><input class="in" id="v-chasis" maxlength="20" placeholder="VIN de 17 caracteres" value="${esc(v?.chasis)}" autocomplete="off" style="text-transform:uppercase"></div>
   </div><datalist id="marcas">${['Chevrolet','Toyota','Hyundai','Kia','Nissan','Suzuki','Mazda','Peugeot','Ford','Mitsubishi','Volkswagen','Renault','Subaru','Honda','Chery','MG','Citroën','Great Wall','JAC','Maxus','Mercedes-Benz','BMW','Audi','Fiat','Jeep','RAM','Volvo','Changan','BYD','Geely'].map(m=>`<option value="${m}">`).join('')}</datalist>`;
 }
 function readVeh(errEl){
-  const patente = normPat($('#v-patente').value), marca=$('#v-marca').value.trim(), modelo=$('#v-modelo').value.trim(), anio=$('#v-anio').value?+$('#v-anio').value:null;
+  const patente = normPat($('#v-patente').value), marca=$('#v-marca').value.trim(), modelo=$('#v-modelo').value.trim(), anio=$('#v-anio').value?+$('#v-anio').value:null, chasis=$('#v-chasis').value.replace(/[\s-]/g,'').toUpperCase();
   if (patente.length<5) return errEl.textContent='Ingresa una patente válida (5 o 6 caracteres).', null;
   if (!marca || !modelo) return errEl.textContent='Completa marca y modelo del vehículo.', null;
-  return {patente, marca, modelo, anio};
+  return {patente, marca, modelo, anio, chasis};
 }
 Views['cliente-nuevo_after'] = Views['cliente-editar_after'] = r => {
   const isNew = r.name==='cliente-nuevo';
@@ -939,7 +959,7 @@ async function vehSave(cid, id){
   const err=$('#verr'); err.textContent=''; const vd=readVeh(err); if(!vd) return;
   const ex = vehByPat(vd.patente); if (ex && ex.id!==id) { err.textContent='Esa patente ya está registrada ('+(cli(ex.clienteId)?.nombre||'otro cliente')+').'; return; }
   try { busy(true); const vid = id || uid('v'); const prev = id ? strip(veh(id)) : {creado:today()};
-    await Data.set('vehiculos', vid, {...prev, ...vd, clienteId:cid}); modal(''); toast(id?'Vehículo actualizado':'Vehículo agregado'); if(!S.editing) go('vehiculo',{id:vid}); }
+    await Data.set('vehiculos', vid, {...prev, ...vd, clienteId:cid}); modal(''); toast(id?'Vehículo actualizado':'Vehículo agregado'); if(!S.editing) go('vehiculo',{id:vid}); else if ($('#tf-veh') && D && D.vehiculoId===vid) $('#tf-veh').innerHTML=vehPicker(); }
   catch(e){ err.textContent=writeErr(e); } finally { busy(false); }
 }
 
@@ -949,7 +969,10 @@ Views.trabajos = () => {
   const f = S.filtro;
   const list = ts.filter(t => f==='todos' || (f==='abiertos' ? t.estado!=='entregado' : t.estado===f));
   const n = k => k==='todos'?ts.length : k==='abiertos'? ts.filter(t=>t.estado!=='entregado').length : ts.filter(t=>t.estado===k).length;
+  const pend = ts.filter(pendActivo);
   return `<div class="head"><div><h1>Trabajos</h1><p>Órdenes de trabajo, diagnósticos e informes técnicos</p></div><button class="btn pri" data-act="nav" data-k="trabajo-nuevo">+ Nuevo trabajo</button></div>
+  ${pend.length ? `<div class="panel" style="margin-bottom:14px;border-left:4px solid #b4123a"><h3>Repuestos por buscar</h3><div class="list">${pend.map(t=>{ const v=veh(t.vehiculoId), c=cli(t.clienteId), f=pendFaltan(t);
+    return `<button class="item" data-act="nav" data-k="trabajo" data-id="${esc(t.id)}"><span class="num muted small" style="flex:none">N° ${pad(t.numero)}</span>${patHTML(v?.patente||'')}<div class="grow"><div class="t">${esc(f.length ? f.map(p=>p.desc).join(', ') : 'Repuestos listos')}</div><div class="s">${esc(c?.nombre||'')} · ${esc(v?v.marca+' '+v.modelo:'')}</div></div><div class="r">${f.length ? `<span class="pill st-repuestos">Faltan ${f.length}</span>` : '<span class="pill st-entregado">Listo para citar</span>'}</div></button>`; }).join('')}</div></div>` : ''}
   <div class="chips" style="margin-bottom:14px">${[['abiertos','Abiertos'],...ESTADOS,['todos','Todos']].map(([k,l])=>`<button class="chip" data-act="filtro" data-k="${k}" aria-pressed="${f===k}">${l}<span class="n">${n(k)}</span></button>`).join('')}</div>
   ${list.length?`<div class="list">${list.map(jobRow).join('')}</div>`:`<div class="empty">No hay trabajos en esta vista.</div>`}`;
 };
@@ -965,9 +988,10 @@ Views.trabajo = r => {
   <div class="panel" style="margin-bottom:14px;background:var(--surface-2)"><div class="row"><div class="grow"><h3 style="margin-bottom:4px">Documentos</h3><p class="small muted" style="margin:0">PDF con logo, datos del cliente y vehículo, detalle de servicios y fotografías.</p></div>
     <button class="btn pri" data-act="pdf" data-id="${esc(t.id)}" data-m="informe">Informe técnico PDF</button><button class="btn" data-act="pdf" data-id="${esc(t.id)}" data-m="presupuesto">Presupuesto PDF</button>${waLink(c?.celular, waText(t), 'Enviar resumen por WhatsApp')}</div><p class="small" id="pdfmsg" style="margin:8px 0 0"></p></div>
   <div class="stack">
+   ${pendPanel(t)}
    <div class="two">
     <div class="panel"><h3>Cliente</h3><div class="kv"><div><span>Nombre</span><b>${esc(c?.nombre)||'—'}</b></div><div><span>Celular</span><b>${esc(c?.celular)||'—'}</b></div><div><span>Correo</span><b>${esc(c?.correo)||'—'}</b></div></div></div>
-    <div class="panel"><h3>Vehículo</h3><div class="kv"><div><span>Patente</span><b>${esc(fmtPat(v?.patente))}</b></div><div><span>Marca / modelo</span><b>${esc(v?.marca)} ${esc(v?.modelo)}</b></div><div><span>Año</span><b>${val(v?.anio)}</b></div><div><span>Kilometraje</span><b>${t.km?Number(t.km).toLocaleString('es-CL')+' km':'—'}</b></div></div></div>
+    <div class="panel"><h3>Vehículo</h3><div class="kv"><div><span>Patente</span><b>${esc(fmtPat(v?.patente))}</b></div><div><span>Marca y modelo</span><b>${esc(v?.marca)} ${esc(v?.modelo)}</b></div><div><span>Año</span><b>${val(v?.anio)}</b></div><div><span>N° chasis</span><b>${val(v?.chasis)}</b></div></div></div>
    </div>
    <div class="panel"><h3>Datos técnicos</h3><div class="kv"><div><span>Técnico</span><b>${val(t.tecnico)}</b></div><div><span>Refrigerante</span><b>${val(t.refrigerante)}</b></div><div><span>Carga</span><b>${val(t.gramos,' g')}</b></div><div><span>Presión alta</span><b>${val(t.pAlta,' psi')}</b></div><div><span>Presión baja</span><b>${val(t.pBaja,' psi')}</b></div><div><span>T° salida</span><b>${val(t.tSalida,' °C')}</b></div></div></div>
    <div class="panel"><h3>Diagnóstico</h3><p class="txt" style="margin:0">${esc(t.diagnostico)||'<span class="muted">Sin diagnóstico registrado.</span>'}</p></div>
@@ -976,6 +1000,7 @@ Views.trabajo = r => {
    <div class="panel"><h3>Valor del servicio</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cant.</th><th class="r">P. unitario</th><th class="r">Total</th></tr></thead><tbody>
      ${(t.items||[]).map(i=>`<tr><td class="num small">${esc(i.codigo)}</td><td>${esc(i.nombre)}</td><td class="r num">${esc(i.cant)}${UNIDADES[i.unidad]?' '+UNIDADES[i.unidad]:''}</td><td class="r money">${clp(i.precio)}</td><td class="r money">${clp(i.cant*i.precio)}</td></tr>`).join('')}
      ${(t.repuestos||[]).map(i=>`<tr><td class="num small">REP</td><td>${esc(i.desc)}</td><td class="r num">${esc(i.cant)}</td><td class="r money">${clp(i.precio)}</td><td class="r money">${clp(i.cant*i.precio)}</td></tr>`).join('')}
+     ${T.abono ? `<tr><td class="num small">ABONO</td><td>${ABONO_TXT}</td><td class="r num">1</td><td class="r money">−${clp(T.abono)}</td><td class="r money">−${clp(T.abono)}</td></tr>`:''}
      ${!(t.items||[]).length && !(t.repuestos||[]).length ? `<tr><td colspan="5" class="muted">Sin servicios agregados.</td></tr>`:''}
      </tbody></table></div>${totalsHTML(T)}
      <div class="warranty ${g.aplica?'on':'off'}" style="margin-top:12px">${g.aplica?`Garantía ${S.cfg.garantiaMeses} meses por reemplazo de repuestos, válida hasta el <b>${fdate(g.hasta)}</b>.`:'Sin garantía: el trabajo no incluyó reemplazo de repuestos.'}</div></div>
@@ -983,6 +1008,47 @@ Views.trabajo = r => {
    ${S.canEdit?`<div class="row" style="justify-content:flex-end"><button class="btn red sm" data-act="job-del" data-id="${esc(t.id)}">Eliminar trabajo</button></div>`:''}
   </div>`;
 };
+function pendPanel(t){
+  const ps = pendDe(t); if (!ps.length) return '';
+  const faltan = pendFaltan(t).length;
+  const pie = t.cita ? `<p style="margin:10px 0 0">Cliente citado para el <b>${fdate(t.cita.fecha)} a las ${esc(t.cita.hora)}</b>.${S.canEdit?' <button class="btn sm" data-act="citar" data-id="'+esc(t.id)+'">Cambiar cita</button>':''}</p>`
+    : faltan ? `<p class="small muted" style="margin:10px 0 0">Faltan ${faltan} de ${ps.length}. Marca cada repuesto cuando lo tengas.</p>`
+    : `<div class="row" style="margin-top:10px"><span class="grow"><b>Todos los repuestos están listos.</b></span>${S.canEdit?`<button class="btn pri" data-act="citar" data-id="${esc(t.id)}">Citar al cliente</button>`:'<span class="small muted">Un administrador debe citar al cliente.</span>'}</div>`;
+  return `<div class="panel" style="border-left:4px solid #b4123a"><h3>Repuestos por conseguir</h3>${ps.map((p,i)=>`<label class="pendv ${p.ok?'ok':''}"><input type="checkbox" data-act="pend-ok" data-id="${esc(t.id)}" data-i="${i}" ${p.ok?'checked':''}><span><span class="pd"><b>${esc(p.desc)}</b></span>${p.nota?`<br><span class="small muted">${esc(p.nota)}</span>`:''}</span></label>`).join('')}${pie}</div>`;
+}
+async function pendToggle(id, i){
+  const t = S.trabajos.get(id); if (!t) return;
+  const ps = pendDe(t).map((p,k)=>k===+i ? {...p, ok:!p.ok} : p);
+  try { await Data.set('trabajos', id, {...strip(t), pendientes:ps}); toast(ps[+i].ok ? 'Repuesto conseguido' : 'Repuesto pendiente'); } catch(e){ toast(writeErr(e)); }
+}
+function sigHabil(){ const d=new Date(); d.setDate(d.getDate()+1); if (d.getDay()===0) d.setDate(d.getDate()+1); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
+function citarModal(id){
+  const t = S.trabajos.get(id), c = cli(t.clienteId), v = veh(t.vehiculoId);
+  modal(`<div class="dlg"><header><h2>Citar al cliente</h2><p class="muted small" style="margin:0">${esc(c?.nombre||'')} · ${esc(v?v.marca+' '+v.modelo+' '+fmtPat(v.patente):'')}</p></header>
+    <div class="body"><div class="grid"><div class="f c6"><label for="ci-f">Fecha</label><input class="in" id="ci-f" type="date" value="${esc(t.cita?.fecha||sigHabil())}"></div><div class="f c6"><label for="ci-h">Hora</label><input class="in" id="ci-h" type="time" step="900" value="${esc(t.cita?.hora||'09:00')}"></div></div>
+    <p class="hint" style="margin:10px 0 0">Se crea la ficha en el Planner (Automotriz) con los repuestos conseguidos. Después podrás enviar el aviso al cliente por WhatsApp.</p><p class="err" id="ci-err"></p></div>
+    <footer><button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="citar-ok" data-id="${esc(id)}">Crear cita</button></footer></div>`);
+}
+async function citarOk(id){
+  const t = S.trabajos.get(id), c = cli(t.clienteId), v = veh(t.vehiculoId), err = $('#ci-err');
+  const fecha = $('#ci-f').value, hora = $('#ci-h').value;
+  if (!fecha || !hora) { err.textContent = 'Indica fecha y hora.'; return; }
+  const reps = pendDe(t).map(p=>p.desc).join(', ');
+  const nota = `Trabajo N° ${pad(t.numero)} · ${v?v.marca+' '+v.modelo+' '+fmtPat(v.patente):''}. Repuestos listos: ${reps}.`;
+  try {
+    busy(true);
+    const pid = t.cita?.planner && S.planner.get(t.cita.planner) ? t.cita.planner : uid('pl');
+    if (S.planner.get(pid)) await PlannerAPI.cambiar(pid, f => { f.fecha = fecha; f.hora = hora; });
+    else await PlannerAPI.guardar([{id:pid, fecha, hora, tipo:'Automotriz', cliente:c?.nombre||'', direccion:'', tecnicos:[], valor:totals(t).total, estado:'agendado', trabajoId:t.id,
+      comentarios:[{t:new Date().toISOString(), txt:nota, por:S.nombre||''}]}]);
+    await Data.set('trabajos', id, {...strip(S.trabajos.get(id)), cita:{fecha, hora, planner:pid}});
+    const dia = new Date(fecha+'T12:00').toLocaleDateString('es-CL',{weekday:'long', day:'numeric', month:'long'});
+    const msg = `Hola ${c?.nombre||''}, le escribe ${S.cfg.razon}. Ya tenemos los repuestos para su ${v?.marca||''} ${v?.modelo||''} patente ${fmtPat(v?.patente)}. Le agendamos el ${dia} a las ${hora} en ${S.cfg.direccion}. ¿Nos confirma si le acomoda?`;
+    modal(`<div class="dlg"><header><h2>Cita creada</h2></header><div class="body"><p style="margin:0">Quedó en el Planner el ${fdate(fecha)} a las ${esc(hora)}.</p></div>
+      <footer><button class="btn" data-act="close">Cerrar</button>${waLink(c?.celular, msg, 'Avisar por WhatsApp')}</footer></div>`);
+    toast('Cita creada en el Planner');
+  } catch(e){ err.textContent = writeErr(e); } finally { busy(false); }
+}
 Views.trabajo_after = r => {
   $('#estado-q')?.addEventListener('change', async e => {
     const t = S.trabajos.get(r.id); const estado = e.target.value; const up = {...strip(t), estado};
@@ -1008,7 +1074,7 @@ function trabajoForm(r){
   S.editing = true;
   if (!D || D._route !== r) {
     const t = r.id ? S.trabajos.get(r.id) : null;
-    const base = {vehiculoId:r.vid||'', fecha:today(), km:'', tecnico:ls.get('tecnico',''), estado:'diagnostico', refrigerante:'R-134a', gramos:'', pAlta:'', pBaja:'', tSalida:'', diagnostico:'', trabajo:'', comentarios:'', items:[], repuestos:[], garantia:false, fotos:[]};
+    const base = {vehiculoId:r.vid||'', fecha:today(), km:'', tecnico:ls.get('tecnico',''), estado:'diagnostico', refrigerante:'R-134a', gramos:'', pAlta:'', pBaja:'', tSalida:'', diagnostico:'', trabajo:'', comentarios:'', items:[], repuestos:[], pendientes:[], sinAbono:false, garantia:false, fotos:[]};
     D = t ? {...base, ...JSON.parse(JSON.stringify(t))} : base;
     D._route = r; D._new = []; D._removed = []; D._uploading = 0;
   }
@@ -1020,8 +1086,7 @@ function trabajoForm(r){
     <div class="panel"><h3>Vehículo</h3><div id="tf-veh">${vehPicker()}</div></div>
     <div class="panel"><h3>Orden</h3><div class="grid">
       ${inp('fecha','Fecha','c3','type="date"')}
-      ${inp('km','Kilometraje','c3','type="number" inputmode="numeric" min="0"','km')}
-      ${inp('tecnico','Técnico responsable','c3','autocomplete="off"')}
+      ${inp('tecnico','Técnico responsable','c6','autocomplete="off"')}
       <div class="f c3"><label for="tf-estado">Estado</label><select class="in" id="tf-estado" data-f="estado">${ESTADOS.map(([k,l])=>`<option value="${k}" ${D.estado===k?'selected':''}>${l}</option>`).join('')}</select></div>
     </div></div>
     <div class="panel"><h3>Datos técnicos</h3><div class="grid">
@@ -1034,16 +1099,18 @@ function trabajoForm(r){
     ${ta('diagnostico','Diagnóstico','Síntomas, mediciones y causa encontrada')}
     ${ta('trabajo','Trabajo realizado','Qué se hizo, repuestos cambiados, pruebas realizadas')}
     ${ta('comentarios','Comentarios y recomendaciones','Recomendaciones para el cliente, próximos mantenimientos')}
-    <div class="panel"><div class="row" style="margin-bottom:12px"><h3 class="grow" style="margin:0">Servicios del catálogo</h3><button class="btn sm pri" data-act="cat-pick">+ Agregar servicio</button></div><div id="tf-items"></div></div>
+    <div class="panel"><div class="row" style="margin-bottom:12px"><h3 class="grow" style="margin:0">Servicios del catálogo</h3><button class="btn sm pri" data-act="cat-pick">+ Agregar servicio</button></div><div id="tf-items"></div><div id="tf-abono"></div></div>
     <div class="panel"><div class="row" style="margin-bottom:12px"><h3 class="grow" style="margin:0">Repuestos e insumos</h3><button class="btn sm" data-act="rep-add">+ Agregar repuesto</button></div><div id="tf-reps"></div>
       <label class="check" style="margin-top:14px"><input type="checkbox" id="tf-garantia" data-f="garantia" ${D.garantia?'checked':''}><span><b>Se reemplazaron repuestos</b><br><span class="small muted">Activa la garantía de ${esc(S.cfg.garantiaMeses)} meses en el informe. Se marca sola al agregar un repuesto.</span></span></label>
       <div id="tf-totals"></div></div>
+    <div class="panel"><div class="row" style="margin-bottom:6px"><h3 class="grow" style="margin:0">Repuestos por conseguir</h3><button class="btn sm" data-act="pend-add">+ Agregar</button></div>
+      <p class="hint" style="margin:0 0 10px">Repuestos que hay que buscar antes de volver a citar al cliente (compresor, condensador, evaporador…). Aparecen en Trabajos, en "Repuestos por buscar".</p><div id="tf-pend"></div></div>
     <div class="panel"><h3>Fotografías</h3><div class="upl"><button class="btn" data-act="foto" data-e="antes">+ Fotos de antes</button><button class="btn" data-act="foto" data-e="despues">+ Fotos de después</button></div><div id="tf-fotos"></div><p class="hint">Las fotos se reducen antes de subirlas y aparecen en el informe técnico.</p></div>
     <p class="err" id="terr"></p>
   </div>`;
 }
 Views['trabajo-nuevo_after'] = Views['trabajo-editar_after'] = () => {
-  drawItems(); drawReps(); drawFotos(); drawTotals();
+  drawItems(); drawReps(); drawPend(); drawFotos(); drawTotals();
   $('#savebar').innerHTML = `<div class="savebar"><div class="wrap"><span class="tot" id="sb-tot"></span><button class="btn" data-act="cancel">Cancelar</button><button class="btn pri" data-act="save-trabajo">Guardar trabajo</button></div></div>`;
   drawTotals();
   const f = $('#tform');
@@ -1051,15 +1118,16 @@ Views['trabajo-nuevo_after'] = Views['trabajo-editar_after'] = () => {
 };
 function onDraftInput(e){
   const el = e.target;
+  if (el.id==='tf-abono-chk') { D.sinAbono = !el.checked; drawTotals(); return; }
   if (el.dataset.f) { D[el.dataset.f] = el.type==='checkbox' ? el.checked : el.value; if (el.dataset.f==='tecnico') ls.set('tecnico', el.value); }
-  else if (el.dataset.li != null) { const arr = D[el.dataset.arr]; const it = arr[+el.dataset.li]; it[el.dataset.k] = el.type==='number' ? (el.value===''?'':+el.value) : el.value; const row = el.closest('.line'); if (row) row.querySelector('.lt').textContent = clp((+it.cant||0)*(+it.precio||0)); }
+  else if (el.dataset.li != null) { const arr = D[el.dataset.arr]; const it = arr[+el.dataset.li]; it[el.dataset.k] = el.type==='checkbox' ? el.checked : el.type==='number' ? (el.value===''?'':+el.value) : el.value; const row = el.closest('.line'); if (row) row.querySelector('.lt').textContent = clp((+it.cant||0)*(+it.precio||0)); }
   else if (el.dataset.fn != null) { D.fotos[+el.dataset.fn].nota = el.value; }
   else if (el.id==='tf-patq') { $('#tf-patres').innerHTML = patMatches(el.value); return; }
   drawTotals();
 }
 function vehPicker(){
   const v = veh(D.vehiculoId);
-  if (v) { const c=cli(v.clienteId); return `<div class="row">${patHTML(v.patente,true)}<div class="grow"><div style="font-weight:600">${esc(v.marca)} ${esc(v.modelo)} ${esc(v.anio||'')}</div><div class="muted small">${esc(c?.nombre||'')} · ${esc(c?.celular||'')}</div></div><button class="btn sm" data-act="veh-change">Cambiar</button></div>`; }
+  if (v) { const c=cli(v.clienteId); return `<div class="row">${patHTML(v.patente,true)}<div class="grow"><div style="font-weight:600">${esc(v.marca)} ${esc(v.modelo)} ${esc(v.anio||'')}</div><div class="small">N° chasis: ${v.chasis?esc(v.chasis):'<span class="muted">sin registrar</span>'}</div><div class="muted small">${esc(c?.nombre||'')} · ${esc(c?.celular||'')}</div></div><button class="btn sm" data-act="veh-modal" data-cid="${esc(v.clienteId)}" data-id="${esc(v.id)}">Editar datos</button><button class="btn sm" data-act="veh-change">Cambiar</button></div>`; }
   return `<div class="grid"><div class="f c6"><label for="tf-patq">Buscar patente <span class="req">*</span></label><input class="in patin" id="tf-patq" placeholder="ABCD12" autocomplete="off"></div></div><div id="tf-patres" style="margin-top:10px"><p class="hint">Escribe la patente para vincular el trabajo al vehículo registrado.</p></div>`;
 }
 function patMatches(q){
@@ -1081,7 +1149,11 @@ function lineHTML(arr, i, it){
 const linesHead = `<div class="lineshead"><span>Descripción</span><span style="text-align:right">Cant.</span><span class="pu">P. unitario</span><span>Total</span><span></span></div>`;
 function drawItems(){ const el=$('#tf-items'); if(!el) return; el.innerHTML = D.items.length ? `<div class="lines">${linesHead}${D.items.map((it,i)=>lineHTML('items',i,it)).join('')}</div>` : `<p class="muted small">Agrega los servicios realizados o cotizados. El precio sale del catálogo.</p>`; }
 function drawReps(){ const el=$('#tf-reps'); if(!el) return; el.innerHTML = D.repuestos.length ? `<div class="lines">${linesHead}${D.repuestos.map((it,i)=>lineHTML('repuestos',i,it)).join('')}</div>` : `<p class="muted small">Repuestos que no están en el catálogo (valor según cotización).</p>`; }
-function drawTotals(){ const T = totals(D); const el=$('#tf-totals'); if (el) el.innerHTML = totalsHTML(T); const sb=$('#sb-tot'); if (sb) sb.innerHTML = `Total del servicio<b class="money">${clp(T.total)}</b>`; }
+function drawPend(){ const el=$('#tf-pend'); if(!el) return; el.innerHTML = D.pendientes.map((p,i)=>`<div class="pend"><input class="in" data-arr="pendientes" data-li="${i}" data-k="desc" value="${esc(p.desc)}" placeholder="Repuesto" aria-label="Repuesto"><input class="in pn" data-arr="pendientes" data-li="${i}" data-k="nota" value="${esc(p.nota)}" placeholder="Proveedor, precio o nota" aria-label="Nota"><label class="check small"><input type="checkbox" data-arr="pendientes" data-li="${i}" data-k="ok" ${p.ok?'checked':''}>Conseguido</label><button class="x" data-act="pend-del" data-i="${i}" aria-label="Quitar">×</button></div>`).join(''); }
+function drawAbono(){ const el=$('#tf-abono'); if(!el) return; const a = abonoInfo(D);
+  el.innerHTML = a.aplica ? `<label class="check" style="margin-top:12px"><input type="checkbox" id="tf-abono-chk" ${D.sinAbono?'':'checked'}><span><b>${ABONO_TXT}: −${clp(a.posible)}</b><br><span class="small muted">La revisión se descuenta de la reparación. Desmárcalo solo en casos especiales.</span></span></label>`
+    : a.rev ? `<p class="hint" style="margin:10px 0 0">Si se agrega otro servicio o un repuesto, la revisión se descuenta sola.</p>` : ''; }
+function drawTotals(){ drawAbono(); const T = totals(D); const el=$('#tf-totals'); if (el) el.innerHTML = totalsHTML(T); const sb=$('#sb-tot'); if (sb) sb.innerHTML = `Total del servicio<b class="money">${clp(T.total)}</b>`; }
 function drawFotos(){
   const el=$('#tf-fotos'); if(!el) return;
   const ph = D.fotos.map((f,i)=>`<div class="ph"><img src="${esc(Data.photoSrc(f.id))}" alt=""><div class="bar"><span>${f.etapa==='antes'?'Antes':'Después'}</span><button data-act="foto-del" data-i="${i}">Quitar</button></div><input class="in" data-fn="${i}" value="${esc(f.nota)}" placeholder="Nota (opcional)" aria-label="Nota de la foto"></div>`).join('');
@@ -1135,6 +1207,7 @@ async function saveTrabajo(){
     diagnostico:String(D.diagnostico||'').trim(), trabajo:String(D.trabajo||'').trim(), comentarios:String(D.comentarios||'').trim(),
     items:D.items.map(i=>({codigo:i.codigo,nombre:i.nombre,cant:+i.cant||0,precio:+i.precio||0,unidad:i.unidad||'servicio'})).filter(i=>i.cant>0),
     repuestos:D.repuestos.map(i=>({desc:String(i.desc||'').trim(),cant:+i.cant||0,precio:+i.precio||0})).filter(i=>i.desc && i.cant>0),
+    sinAbono:!!D.sinAbono, pendientes:(D.pendientes||[]).map(p=>({desc:String(p.desc||'').trim(), nota:String(p.nota||'').trim(), ok:!!p.ok})).filter(p=>p.desc),
     garantia:!!D.garantia, fotos:D.fotos.map(f=>({id:f.id,etapa:f.etapa,nota:String(f.nota||'').trim()})),
     fechaEntrega:D.fechaEntrega || (D.estado==='entregado'?today():''), creado:D.creado||today(), creadoPor:D.creadoPor||S.uid};
   if (data.fotos.length > 40) { err.textContent='Máximo 40 fotos por trabajo.'; return; }
@@ -1321,7 +1394,7 @@ async function buildPDF(t, modo){
   font('normal',4.2,MUT); doc.text('CHILE', plx+plw/2, ply+2.1, {align:'center'});
   doc.setFont('courier','bold'); doc.setFontSize(14); doc.setTextColor(17,17,17); doc.text(fmtPat(v.patente), plx+plw/2, ply+7.6, {align:'center'});
   cell(x2+pw/4, py+25, pw/2, 'Marca', v.marca); cell(x2+pw*3/4, py+25, pw/2, 'Modelo', v.modelo);
-  cell(x2+pw/4, py+33.5, pw/2, 'Año', v.anio); cell(x2+pw*3/4, py+33.5, pw/2, 'Kilometraje', t.km ? Number(t.km).toLocaleString('es-CL')+' km' : '');
+  cell(x2+pw/4, py+33.5, pw/2, 'Año', v.anio); cell(x2+pw*3/4, py+33.5, pw/2, 'N° chasis', v.chasis);
   y = py+ph+7;
 
   /* technical strip */
@@ -1343,7 +1416,8 @@ async function buildPDF(t, modo){
   const head = () => { ensure(8); doc.setFillColor(...NAVY); doc.rect(M,y,W,7,'F'); font('bold',7.4,[255,255,255]); let x=M; cols.forEach(col=>{ doc.text(col.l, col.a==='right'? x+col.w-2 : x+2, y+4.7, {align:col.a||'left'}); x+=col.w; }); y+=7; };
   head();
   const rows = [...(t.items||[]).map(i=>({cod:i.codigo, desc:i.nombre, cant:i.cant+(UNIDADES[i.unidad]?' '+UNIDADES[i.unidad]:''), pu:clp(i.precio), tot:clp(i.cant*i.precio)})),
-                ...(t.repuestos||[]).map(i=>({cod:'REP', desc:i.desc, cant:String(i.cant), pu:clp(i.precio), tot:clp(i.cant*i.precio)}))];
+                ...(t.repuestos||[]).map(i=>({cod:'REP', desc:i.desc, cant:String(i.cant), pu:clp(i.precio), tot:clp(i.cant*i.precio)})),
+                ...(T.abono ? [{cod:'ABONO', desc:ABONO_TXT, cant:'1', pu:'-'+clp(T.abono), tot:'-'+clp(T.abono)}] : [])];
   if (!rows.length) rows.push({cod:'', desc:'Sin servicios agregados', cant:'', pu:'', tot:''});
   rows.forEach((r,ri)=>{
     font('normal',8.8,INK); const dl = doc.splitTextToSize(String(r.desc||''), cols[1].w-4); const rh = Math.max(7, dl.length*3.8+3.2);
@@ -1455,6 +1529,11 @@ const ACT = {
   'cat-add': b => { const s=S.catalogo.get(b.dataset.id); const cant = s.unidad==='g' ? (+D.gramos||100) : 1;
     D.items.push({codigo:s.codigo,nombre:s.nombre,cant,precio:+s.precio||0,unidad:s.unidad||'servicio'}); modal(''); drawItems(); drawTotals(); toast('Agregado: '+s.nombre); },
   'rep-add': () => { D.repuestos.push({desc:'',cant:1,precio:''}); if(!D.garantia){ D.garantia=true; $('#tf-garantia').checked=true; } drawReps(); drawTotals(); const ins=document.querySelectorAll('#tf-reps [data-k="desc"]'); ins[ins.length-1]?.focus(); },
+  'pend-add': () => { D.pendientes.push({desc:'',nota:'',ok:false}); if (['diagnostico','cotizado'].includes(D.estado)) { D.estado='repuestos'; $('#tf-estado').value='repuestos'; toast('Estado: Esperando repuestos'); } drawPend(); const ins=document.querySelectorAll('#tf-pend [data-k="desc"]'); ins[ins.length-1]?.focus(); },
+  'pend-del': b => { D.pendientes.splice(+b.dataset.i,1); drawPend(); },
+  'pend-ok': b => pendToggle(b.dataset.id, b.dataset.i),
+  citar: b => citarModal(b.dataset.id),
+  'citar-ok': b => citarOk(b.dataset.id),
   'line-del': b => { D[b.dataset.arr].splice(+b.dataset.i,1); b.dataset.arr==='items'?drawItems():drawReps(); drawTotals(); },
   foto: b => { const fi=$('#fileIn'); fi.value=''; fi.onchange=()=>onFiles(fi.files, b.dataset.e); fi.click(); },
   'foto-del': b => { const [f]=D.fotos.splice(+b.dataset.i,1); if (D._new.includes(f.id)) { Data.dropPhoto(f.id); D._new=D._new.filter(x=>x!==f.id); } else D._removed.push(f.id); drawFotos(); },
