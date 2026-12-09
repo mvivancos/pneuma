@@ -1,5 +1,5 @@
 /* Pneuma service worker: app shell cache, CDN libraries cache and private photos at ./_blob/<name>. */
-const VERSION = 'pneuma-v9';
+const VERSION = 'pneuma-v10';
 const SB_URL = 'https://blaxggluwkppowdsjmhi.supabase.co';
 const SB_KEY = 'sb_publishable_mqfeERxVZCWzzJ6Vclnp6w_jVVOauXR';
 const SHELL = ['./', './index.html', './planner.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
@@ -69,9 +69,13 @@ self.addEventListener('fetch', e => {
 /* Avisos de reservas web */
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch {}
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Pneuma', {
-    body: d.texto || 'Hay novedades en el Planner.', tag: d.tag || 'pneuma', renotify: true, icon: './icons/icon-192.png', badge: './icons/icon-192.png', lang: 'es-CL'
-  }));
+  const titulo = d.titulo || 'Pneuma', texto = d.texto || 'Hay novedades en el Planner.';
+  e.waitUntil(Promise.allSettled([
+    self.registration.showNotification(titulo, { body: texto, tag: d.tag || 'pneuma', renotify: true, requireInteraction: true, vibrate: [200, 100, 200], icon: './icons/icon-192.png', badge: './icons/icon-192.png', lang: 'es-CL' }),
+    /* Queda registro del último aviso recibido (se ve en Cuenta) y, si la app está abierta, también lo muestra dentro */
+    caches.open('pneuma-avisos').then(c => c.put(new URL('__ultimo', self.registration.scope).href, new Response(JSON.stringify({ t: Date.now(), titulo })))),
+    self.clients.matchAll({ type: 'window' }).then(l => l.forEach(c => c.postMessage({ aviso: titulo, texto })))
+  ]));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

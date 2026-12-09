@@ -2811,6 +2811,12 @@ function DemoFin(){
 /* Avisos al teléfono (Web Push): reserva web nueva, cambiada o anulada.
    Cada dispositivo se activa una vez; el servidor los envía desde la función amelia-planner. */
 const Avisos = {
+  ultimo: '',
+  async leerUltimo(){
+    try { const r = await (await caches.open('pneuma-avisos')).match(new URL('__ultimo', new URL('./', location.href)).href), d = r && await r.json();
+      Avisos.ultimo = d ? `${d.titulo}, ${new Date(d.t).toLocaleString('es-CL', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}` : 'ninguno todavía'; } catch { Avisos.ultimo = ''; }
+    Avisos.pinta();
+  },
   estado: '', /* '' sin revisar · no (no compatible) · bloqueado · off · on */
   html(){
     let oculto = false; try { oculto = !!localStorage.getItem('pneuma-avisos-no'); } catch {}
@@ -2819,7 +2825,7 @@ const Avisos = {
   },
   cuenta(){
     const t = {on:'Activados en este dispositivo.', off:'Desactivados en este dispositivo.', bloqueado:'Bloqueados. Permite las notificaciones de Pneuma en los ajustes del navegador o del teléfono y vuelve a abrir la app.', no:'Este navegador no los admite.'}[Avisos.estado] || 'Revisando…';
-    return `<p style="margin:0 0 8px"><b>Avisos de reservas web</b><br><span class="small muted">${t}</span></p>`
+    return `<p style="margin:0 0 8px"><b>Avisos de reservas web</b><br><span class="small muted">${t}${Avisos.estado==='on' && Avisos.ultimo ? '<br>Último aviso recibido aquí: '+esc(Avisos.ultimo) : ''}</span></p>`
       + (Avisos.estado==='on' ? '<div class="row"><button class="btn sm" data-act="av-test">Enviar prueba</button><button class="btn sm" data-act="av-off">Desactivar</button></div>' : Avisos.estado==='off' ? '<button class="btn sm pri" data-act="av-on">Activar avisos</button>' : '');
   },
   pinta(e){ if (e) Avisos.estado = e; const a = $('#avisos'), c = $('#cta-avisos'); if (a) a.innerHTML = Avisos.html(); if (c) c.innerHTML = Avisos.cuenta(); },
@@ -2867,7 +2873,7 @@ Object.assign(ACT, {
   'lg-olvido': () => Auth.olvido(),
   'cuenta': () => modal(`<div class="dlg" style="width:min(420px,100%)"><header><h2>${esc(S.nombre)}</h2><p class="muted small" style="margin:0">${esc(S.email)} · ${S.isOwner?'Acceso total':'Acceso Inicio, Automotriz e Informes'}</p></header>
     <div class="body"><p class="small muted" style="margin:0">Para instalar la app en el teléfono: abre el menú del navegador y elige "Agregar a pantalla de inicio" o "Instalar app".</p><div id="cta-avisos" style="margin-top:14px">${Avisos.cuenta()}</div></div>
-    <footer><button class="btn red" style="margin-right:auto" data-act="logout">Cerrar sesión</button><button class="btn" data-act="pw-modal">Cambiar contraseña</button><button class="btn pri" data-act="close">Listo</button></footer></div>`),
+    <footer><button class="btn red" style="margin-right:auto" data-act="logout">Cerrar sesión</button><button class="btn" data-act="pw-modal">Cambiar contraseña</button><button class="btn pri" data-act="close">Listo</button></footer></div>`, Avisos.leerUltimo()),
   'pw-modal': () => passModal(false),
   'pw-save': async () => {
     const p1 = $('#pw-1').value, p2 = $('#pw-2').value, err = $('#pwerr');
@@ -2884,6 +2890,7 @@ Object.assign(ACT, {
 document.addEventListener('submit', e => { if (e.target.id === 'loginf') { e.preventDefault(); Auth.login(); } });
 
 if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.aviso) { toast(e.data.aviso + ': ' + e.data.texto); Avisos.leerUltimo(); } });
   if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (S.ready) render(); }, { once:true });
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
 }
